@@ -1,0 +1,45 @@
+{
+  "app": { "name": "kolkdamo", "tagline": "Shared receipts and shopping" },
+  "nav": {
+    "label": "Main menu",
+    "receipts": "Receipts",
+    "lists": "Lists",
+    "stats": "Stats",
+    "settings": "Settings"
+  },
+  "add": {
+    "button": "Add receipt",
+    "title": "Add receipt",
+    "photo": "Take a photo",
+    "photoHint": "Opens the camera, we read the items for you",
+    "attach": "Attach a photo",
+    "attachHint": "From the gallery, files or an e-receipt screenshot",
+    "manual": "Enter without a receipt",
+    "manualHint": "No receipt? Amount, where and what for",
+    "soon": "Soon",
+    "cancel": "Cancel"
+  },
+  "receipts": {
+    "title": "Receipts",
+    "emptyTitle": "No receipts yet",
+    "emptyBody": "Your first receipt will appear here."
+  },
+  "lists": {
+    "title": "Lists",
+    "emptyTitle": "No lists yet",
+    "emptyBody": "Create a list for your next shop."
+  },
+  "stats": {
+    "title": "Statistics",
+    "emptyTitle": "No data yet",
+    "emptyBody": "Statistics appear once you add receipts."
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "languageName": "English",
+    "languageSwitch": "App language: English. Switch to Slovenian.",
+    "version": "Version"
+  },
+  "notFound": { "title": "Page not found", "back": "Back to receipts" }
+}

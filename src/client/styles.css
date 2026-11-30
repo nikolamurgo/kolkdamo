@@ -1,0 +1,210 @@
+@import 'tailwindcss';
+@import '@heroui/styles';
+@import '@fontsource-variable/urbanist';
+
+/* Brand tokens (light theme only for v1). HeroUI variables are mapped onto them below. */
+@theme {
+  --font-sans: 'Urbanist Variable', system-ui, -apple-system, sans-serif;
+
+  --color-brand: #047857;
+  --color-brand-dark: #065f46;
+  --color-brand-tint: #ecfdf5;
+  --color-mint: #6ee7b7;
+  --color-mint-strong: #34d399;
+
+  --color-person-a: #006fee;
+  --color-person-a-tint: #e6f1fe;
+  --color-person-a-text: #005bc4;
+  --color-person-b: #c2410c;
+  --color-person-b-tint: #ffedd5;
+  --color-person-b-text: #9a3412;
+  --color-shared: #3f3f46;
+
+  --color-due: #dc2626;
+  --color-due-tint: #fee2e2;
+  --color-due-text: #b91c1c;
+
+  --color-page: #f4f4f5;
+  --color-card: #ffffff;
+  --color-ink: #18181b;
+  --color-ink-muted: #52525b;
+  --color-line: #e4e4e7;
+}
+
+:root {
+  --background: var(--color-page);
+  --foreground: var(--color-ink);
+  --surface: var(--color-card);
+  --surface-foreground: var(--color-ink);
+  --overlay: var(--color-card);
+  --overlay-foreground: var(--color-ink);
+  --muted: var(--color-ink-muted);
+  --accent: var(--color-brand);
+  --accent-foreground: #ffffff;
+  --danger: var(--color-due);
+  --danger-foreground: #ffffff;
+  --radius: 0.75rem;
+
+  /* Height of the floating tab bar, used to keep page content clear of it. */
+  --tabbar-height: 64px;
+  --tabbar-gap: 12px;
+
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+/* Safe areas: keep content clear of the Dynamic Island / status bar and the home indicator. */
+@utility pt-safe {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+}
+@utility px-safe {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+@utility pb-tabbar {
+  padding-bottom: calc(
+    env(safe-area-inset-bottom, 0px) + var(--tabbar-height) + var(--tabbar-gap) + 24px
+  );
+}
+@utility bottom-tabbar {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabbar-gap));
+}
+
+/* Apple-style "liquid glass" surface for the floating tab bar. */
+@utility glass {
+  background: rgb(255 255 255 / 0.55);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow:
+    0 10px 30px rgb(24 24 27 / 0.14),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: rgb(255 255 255 / 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* ---------- Motion ---------- */
+
+:root {
+  /* iOS-like easing: quick start, soft landing. */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Same, with a small overshoot for the tab pill. */
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+/* Press feedback: things shrink a little under the finger. */
+@utility press {
+  transition: transform 160ms var(--ease-ios);
+  &:active,
+  &[data-pressed] {
+    transform: scale(0.92);
+  }
+}
+
+/* The pill slides between tabs; its stretch is a Web Animation in TabBar. */
+.tab-indicator {
+  transition: transform 460ms var(--ease-spring);
+  will-change: transform;
+}
+
+.tab-item {
+  transition:
+    color 260ms var(--ease-ios),
+    transform 160ms var(--ease-ios);
+  &:active {
+    transform: scale(0.9);
+  }
+}
+
+/* Page transitions (View Transitions API, iOS 18+). The tab bar stays live and still
+   during a page change, so the pill animation stays visible. */
+.tabbar {
+  view-transition-name: tabbar;
+}
+::view-transition-group(tabbar),
+::view-transition-new(tabbar) {
+  animation: none;
+}
+::view-transition-old(tabbar) {
+  display: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-new(.page-in-forward) {
+  animation: kd-page-in-right 380ms var(--ease-ios) both;
+}
+::view-transition-old(.page-out-forward) {
+  animation: kd-page-out-left 300ms var(--ease-ios) both;
+}
+::view-transition-new(.page-in-back) {
+  animation: kd-page-in-left 380ms var(--ease-ios) both;
+}
+::view-transition-old(.page-out-back) {
+  animation: kd-page-out-right 300ms var(--ease-ios) both;
+}
+
+@keyframes kd-page-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes kd-page-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes kd-page-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes kd-page-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-indicator,
+  .tab-item,
+  .press {
+    transition: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
