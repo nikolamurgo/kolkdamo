@@ -1,0 +1,45 @@
+{
+  "app": { "name": "kolkdamo", "tagline": "Skupni računi in nakupi" },
+  "nav": {
+    "label": "Glavni meni",
+    "receipts": "Računi",
+    "lists": "Seznami",
+    "stats": "Statistika",
+    "settings": "Nastavitve"
+  },
+  "add": {
+    "button": "Dodaj račun",
+    "title": "Dodaj račun",
+    "photo": "Fotografiraj račun",
+    "photoHint": "Odpre kamero, artikle preberemo sami",
+    "attach": "Priloži fotografijo",
+    "attachHint": "Iz galerije, datotek ali posnetek zaslona e-računa",
+    "manual": "Vnesi brez računa",
+    "manualHint": "Ko računa nimaš: znesek, kje in za kaj",
+    "soon": "Kmalu",
+    "cancel": "Prekliči"
+  },
+  "receipts": {
+    "title": "Računi",
+    "emptyTitle": "Še ni računov",
+    "emptyBody": "Ko dodaš prvi račun, se prikaže tukaj."
+  },
+  "lists": {
+    "title": "Seznami",
+    "emptyTitle": "Še ni seznamov",
+    "emptyBody": "Ustvari seznam za naslednji nakup."
+  },
+  "stats": {
+    "title": "Statistika",
+    "emptyTitle": "Še ni podatkov",
+    "emptyBody": "Statistika se pokaže, ko dodaš prve račune."
+  },
+  "settings": {
+    "title": "Nastavitve",
+    "language": "Jezik",
+    "languageName": "Slovenščina",
+    "languageSwitch": "Jezik aplikacije: slovenščina. Preklopi na angleščino.",
+    "version": "Različica"
+  },
+  "notFound": { "title": "Strani ni", "back": "Nazaj na račune" }
+}
