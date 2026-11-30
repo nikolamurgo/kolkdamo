@@ -21,7 +21,7 @@ export function AddSheet() {
     <Drawer>
       <Drawer.Trigger
         aria-label={t('add.button')}
-        className="pointer-events-auto flex size-16 shrink-0 items-center justify-center rounded-full border border-white/35 bg-brand/90 text-white shadow-[0_10px_30px_rgb(4_120_87_/_0.35),inset_0_1px_0_rgb(255_255_255_/_0.4)] backdrop-blur-[22px] backdrop-saturate-[1.8] outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+        className="press pointer-events-auto flex size-16 shrink-0 items-center justify-center rounded-full border border-white/35 bg-brand text-white shadow-[0_10px_30px_rgb(24_24_27_/_0.14)] outline-none data-focus-visible:ring-2 data-focus-visible:ring-ink data-focus-visible:ring-offset-2"
       >
         <Plus size={28} strokeWidth={2.4} aria-hidden="true" />
       </Drawer.Trigger>

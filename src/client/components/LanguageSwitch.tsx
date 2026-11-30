@@ -14,7 +14,7 @@ export function LanguageSwitch() {
       aria-checked={isEn}
       aria-label={t('settings.languageSwitch')}
       onClick={() => void setLanguage(isEn ? 'sl' : 'en')}
-      className="relative h-10 w-24 shrink-0 rounded-full bg-line shadow-[inset_0_1px_2px_rgb(0_0_0_/_0.08)] outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+      className="press relative h-10 w-24 shrink-0 rounded-full bg-line shadow-[inset_0_1px_2px_rgb(0_0_0_/_0.08)] outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
     >
       <span
         aria-hidden="true"
