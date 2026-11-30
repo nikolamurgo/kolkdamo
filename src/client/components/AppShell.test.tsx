@@ -26,6 +26,24 @@ describe('app shell', () => {
     expect(router.state.location.pathname).toBe('/lists')
   })
 
+  it('moves the tab pill to the tapped tab', async () => {
+    renderApp('/')
+    const nav = screen.getByRole('navigation', { name: 'Glavni meni' })
+    const pill = screen.getByTestId('tab-indicator')
+    expect(pill.dataset.index).toBe('0')
+    fireEvent.click(within(nav).getByRole('link', { name: 'Statistika' }))
+    await screen.findByRole('heading', { level: 1, name: 'Statistika' })
+    expect(screen.getByTestId('tab-indicator')).toBe(pill)
+    expect(pill.dataset.index).toBe('2')
+    expect(pill.style.transform).toBe('translateX(200%)')
+  })
+
+  it('hides the tab pill on pages outside the tabs', async () => {
+    renderApp('/does-not-exist')
+    await screen.findByRole('heading', { level: 1, name: 'Strani ni' })
+    expect(screen.queryByTestId('tab-indicator')).toBeNull()
+  })
+
   it('shows a friendly page for unknown addresses', async () => {
     renderApp('/does-not-exist')
     expect(await screen.findByRole('heading', { level: 1, name: 'Strani ni' })).toBeTruthy()
