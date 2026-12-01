@@ -4,7 +4,7 @@
  */
 
 import { MIN_PASSWORD_LENGTH } from '../../src/shared/password.ts'
-import { isUserId, type UserId } from '../../src/shared/users.ts'
+import { GENDERS, isUserId, type Gender, type UserId } from '../../src/shared/users.ts'
 
 export function parseUserId(value: string | undefined): UserId {
   const id = value?.trim().toUpperCase()
@@ -16,6 +16,19 @@ export function parseName(value: string | undefined): string {
   const name = value?.trim() ?? ''
   if (name.length < 1 || name.length > 40) throw new Error('--name must be 1–40 characters')
   return name
+}
+
+export function parseGender(value: string | undefined): Gender {
+  const gender = value?.trim().toLowerCase()
+  if (GENDERS.includes(gender as Gender)) return gender as Gender
+  throw new Error('--gender must be m or f')
+}
+
+/** The name in the dative case, e.g. for "Dolguješ …". */
+export function parseDative(value: string | undefined): string {
+  const dative = value?.trim() ?? ''
+  if (dative.length < 1 || dative.length > 40) throw new Error('--dative must be 1–40 characters')
+  return dative
 }
 
 /** Emails are stored lowercased, so login can compare them exactly. */
@@ -52,12 +65,21 @@ export function createUserSql(user: {
   name: string
   email: string
   passwordHash: string
+  gender: Gender
+  nameDative: string
 }): string {
   return (
-    'INSERT INTO users (id, name, email, password_hash) VALUES (' +
-    [user.id, user.name, user.email, user.passwordHash].map(literal).join(', ') +
+    'INSERT INTO users (id, name, email, password_hash, gender, name_dative) VALUES (' +
+    [user.id, user.name, user.email, user.passwordHash, user.gender, user.nameDative]
+      .map(literal)
+      .join(', ') +
     ');'
   )
+}
+
+/** Sets the word forms used in Slovenian texts. */
+export function setGrammarSql(id: UserId, gender: Gender, nameDative: string): string {
+  return `UPDATE users SET gender = ${literal(gender)}, name_dative = ${literal(nameDative)} WHERE id = ${literal(id)};`
 }
 
 /** Sets a new password and signs the user out everywhere. */

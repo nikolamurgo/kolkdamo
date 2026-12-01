@@ -6,6 +6,19 @@ import { api, createUser, login } from './helpers'
 
 const A = { email: 'a@example.test', password: 'password-a' }
 
+/** What login and /me return for account A: the user and the other person (no email). */
+const SESSION_A = {
+  user: {
+    id: 'A',
+    name: 'Ana',
+    email: A.email,
+    locale: 'sl',
+    gender: 'm',
+    nameDative: 'Ana (dat.)',
+  },
+  partner: { id: 'B', name: 'Bor', gender: 'f', nameDative: 'Bor (dat.)' },
+}
+
 const errorCode = async (res: Response) =>
   (await res.json<{ error: { code: string } }>()).error.code
 
@@ -25,9 +38,7 @@ describe('POST /api/auth/login', () => {
   it('signs in and sets a 30-minute HttpOnly session cookie', async () => {
     const res = await api('/auth/login', { method: 'POST', body: A })
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      user: { id: 'A', name: 'Ana', email: A.email, locale: 'sl' },
-    })
+    expect(await res.json()).toEqual(SESSION_A)
     const cookie = res.headers.get('Set-Cookie')!
     expect(cookie).toMatch(/^kd_session=[A-Za-z0-9_-]{43};/)
     expect(cookie).toContain('Max-Age=1800')
@@ -93,7 +104,14 @@ describe('password hash upgrade', () => {
     await env.DB.prepare("DELETE FROM users WHERE id = 'B'").run()
     const old = await hashPassword('password-b', 100_000)
     await env.DB.prepare(
-      createUserSql({ id: 'B', name: 'Bor', email: 'b@example.test', passwordHash: old }),
+      createUserSql({
+        id: 'B',
+        name: 'Bor',
+        email: 'b@example.test',
+        passwordHash: old,
+        gender: 'm',
+        nameDative: 'Boru',
+      }),
     ).run()
 
     expect(
@@ -116,7 +134,14 @@ describe('password hash upgrade', () => {
     await env.DB.prepare("DELETE FROM users WHERE id = 'B'").run()
     const old = await hashPassword('password-b', 100_000)
     await env.DB.prepare(
-      createUserSql({ id: 'B', name: 'Bor', email: 'b@example.test', passwordHash: old }),
+      createUserSql({
+        id: 'B',
+        name: 'Bor',
+        email: 'b@example.test',
+        passwordHash: old,
+        gender: 'm',
+        nameDative: 'Boru',
+      }),
     ).run()
     await api('/auth/login', {
       method: 'POST',
@@ -175,15 +200,22 @@ describe('GET /api/auth/me and the session guard', () => {
     const cookie = await login(A.email, A.password)
     const res = await api('/auth/me', { cookie })
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      user: { id: 'A', name: 'Ana', email: A.email, locale: 'sl' },
-    })
+    expect(await res.json()).toEqual(SESSION_A)
   })
 
   it('returns each user their own account', async () => {
     const cookie = await login('b@example.test', 'password-b')
     const res = await api('/auth/me', { cookie })
-    expect((await res.json<{ user: { id: string } }>()).user.id).toBe('B')
+    const body = await res.json<{ user: { id: string }; partner: { id: string } }>()
+    expect(body.user.id).toBe('B')
+    expect(body.partner.id).toBe('A')
+  })
+
+  it('works before the other account exists', async () => {
+    await env.DB.prepare("DELETE FROM users WHERE id = 'B'").run()
+    const cookie = await login(A.email, A.password)
+    const res = await api('/auth/me', { cookie })
+    expect((await res.json<{ partner: unknown }>()).partner).toBeNull()
   })
 
   it('requires a session', async () => {

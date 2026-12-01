@@ -2,12 +2,20 @@ import { render } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
-import type { AuthUser } from '../../shared/schemas'
+import type { AuthUser, Person } from '../../shared/schemas'
 import { AuthProvider } from '../auth/AuthProvider'
 import { initI18n } from '../i18n'
 import { routes } from '../routes'
 
-export const TEST_USER: AuthUser = { id: 'A', name: 'Ana', email: 'a@example.test', locale: 'sl' }
+export const TEST_USER: AuthUser = {
+  id: 'A',
+  name: 'Ana',
+  email: 'a@example.test',
+  locale: 'sl',
+  gender: 'f',
+  nameDative: 'Ani',
+}
+export const TEST_PARTNER: Person = { id: 'B', name: 'Bor', gender: 'm', nameDative: 'Boru' }
 
 type FakeResponse = { status: number; body?: unknown }
 /** Return undefined to fall through to the default answers. */
@@ -22,7 +30,7 @@ export function mockApi(options: { user?: AuthUser | null; handler?: Handler } =
   const calls: { path: string; method: string; body: unknown }[] = []
   const fallback = ({ path }: { path: string }): FakeResponse => {
     if (path === '/api/auth/me') {
-      return user ? { status: 200, body: { user } } : unauthorized()
+      return user ? { status: 200, body: { user, partner: TEST_PARTNER } } : unauthorized()
     }
     if (path === '/api/auth/logout') {
       user = null

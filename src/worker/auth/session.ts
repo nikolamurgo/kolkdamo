@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { UserId } from '../../shared/users'
 import type { Db } from '../db'
 import { sessions, users } from '../db/schema'
+import { authUserColumns } from './people'
 
 export const SESSION_COOKIE = 'kd_session'
 /** Sliding: every request within this window keeps the user signed in. */
@@ -35,7 +36,7 @@ export async function readSession(db: Db, token: string) {
   const [row] = await db
     .select({
       expiresAt: sessions.expiresAt,
-      user: { id: users.id, name: users.name, email: users.email, locale: users.locale },
+      user: authUserColumns,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
