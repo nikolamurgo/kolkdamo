@@ -11,9 +11,11 @@ describe('GET /api/health', () => {
     expect(Number.isNaN(Date.parse(body.time))).toBe(false)
   })
 
-  it('returns a JSON 404 for unknown API routes', async () => {
+  it('answers unknown API routes with a JSON error (sign-in first)', async () => {
     const res = await exports.default.fetch('https://kolkdamo.test/api/nope')
-    expect(res.status).toBe(404)
-    expect(await res.json()).toEqual({ error: { code: 'not_found', message: 'Not found' } })
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual({
+      error: { code: 'unauthorized', message: 'Sign in required' },
+    })
   })
 })

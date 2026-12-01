@@ -1,16 +1,22 @@
 import { Hono } from 'hono'
+import { apiError, type AppEnv } from './http'
+import { requireAuth, sameOrigin, withDb } from './middleware'
+import { auth } from './routes/auth'
 
-export type AppEnv = { Bindings: Env }
+export type { AppEnv }
 
 export const app = new Hono<AppEnv>().basePath('/api')
 
-app.get('/health', (c) => c.json({ ok: true, env: c.env.APP_ENV, time: new Date().toISOString() }))
+app.use(sameOrigin, withDb, requireAuth)
 
-app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Not found' } }, 404))
+app.get('/health', (c) => c.json({ ok: true, env: c.env.APP_ENV, time: new Date().toISOString() }))
+app.route('/auth', auth)
+
+app.notFound((c) => apiError(c, 404, 'not_found'))
 
 app.onError((err, c) => {
   console.error(err)
-  return c.json({ error: { code: 'internal', message: 'Internal error' } }, 500)
+  return apiError(c, 500, 'internal')
 })
 
 export default app satisfies ExportedHandler<Env>
