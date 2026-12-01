@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_ITERATIONS, hashPassword, parseHash, verifyPassword } from '../src/shared/password'
+import {
+  DEFAULT_ITERATIONS,
+  hashPassword,
+  needsRehash,
+  parseHash,
+  verifyPassword,
+} from '../src/shared/password'
 
 describe('password hashing (in the Workers runtime)', () => {
-  it('stores pbkdf2$iterations$salt$hash with 100k iterations by default', async () => {
+  it('stores pbkdf2$iterations$salt$hash with 30k iterations by default', async () => {
     const stored = await hashPassword('correct horse')
-    expect(stored).toMatch(/^pbkdf2\$100000\$[A-Za-z0-9+/]{22}==\$[A-Za-z0-9+/]{43}=$/)
+    expect(stored).toMatch(/^pbkdf2\$30000\$[A-Za-z0-9+/]{22}==\$[A-Za-z0-9+/]{43}=$/)
     expect(parseHash(stored)?.iterations).toBe(DEFAULT_ITERATIONS)
   })
 
@@ -20,6 +26,14 @@ describe('password hashing (in the Workers runtime)', () => {
     expect(a).not.toBe(b)
     expect(await verifyPassword('same', a)).toBe(true)
     expect(await verifyPassword('same', b)).toBe(true)
+  })
+
+  it('still verifies older 100k hashes and marks them for an upgrade', async () => {
+    const old = await hashPassword('legacy', 100_000)
+    expect(await verifyPassword('legacy', old)).toBe(true)
+    expect(needsRehash(old)).toBe(true)
+    expect(needsRehash(await hashPassword('current'))).toBe(false)
+    expect(needsRehash('garbage')).toBe(false)
   })
 
   it('keeps working with a lower stored iteration count', async () => {

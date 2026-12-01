@@ -1,9 +1,13 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { renderApp } from '../test/render'
+import { mockApi, renderApp } from '../test/render'
 
 describe('app shell', () => {
+  beforeEach(() => {
+    mockApi()
+  })
+
   it.each([
     ['/', 'Računi'],
     ['/lists', 'Seznami'],
@@ -20,7 +24,7 @@ describe('app shell', () => {
 
   it('navigates between tabs', async () => {
     const { router } = renderApp('/')
-    const nav = screen.getByRole('navigation', { name: 'Glavni meni' })
+    const nav = await screen.findByRole('navigation', { name: 'Glavni meni' })
     fireEvent.click(within(nav).getByRole('link', { name: 'Seznami' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Seznami' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/lists')
@@ -28,7 +32,7 @@ describe('app shell', () => {
 
   it('moves the tab pill to the tapped tab', async () => {
     renderApp('/')
-    const nav = screen.getByRole('navigation', { name: 'Glavni meni' })
+    const nav = await screen.findByRole('navigation', { name: 'Glavni meni' })
     const pill = screen.getByTestId('tab-indicator')
     expect(pill.dataset.index).toBe('0')
     fireEvent.click(within(nav).getByRole('link', { name: 'Statistika' }))
@@ -64,7 +68,7 @@ describe('app shell', () => {
 
   it('opens the add sheet with three options that are not available yet', async () => {
     renderApp('/')
-    fireEvent.click(screen.getByRole('button', { name: 'Dodaj račun' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Dodaj račun' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Dodaj račun' })).toBeTruthy()
     for (const name of [/Fotografiraj račun/, /Priloži fotografijo/, /Vnesi brez računa/]) {

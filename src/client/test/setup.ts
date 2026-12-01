@@ -1,5 +1,5 @@
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 
 // jsdom doesn't implement matchMedia; UI libraries query it for motion/scheme preferences.
 if (!window.matchMedia) {
@@ -19,4 +19,5 @@ if (!window.matchMedia) {
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  vi.unstubAllGlobals()
 })
