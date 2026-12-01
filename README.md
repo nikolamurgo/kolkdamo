@@ -22,6 +22,25 @@ npm run lint
 npm run build
 ```
 
+## Database
+
+D1 tables are defined in `src/worker/db/schema.ts`. Migrations are generated from the schema and applied with wrangler.
+
+```bash
+npm run db:generate          # after changing the schema: writes a new file to migrations/
+npm run db:migrate:local     # apply to the local database
+npm run db:migrate:remote    # apply to production (before deploying code that needs it)
+```
+
+## Accounts
+
+There is no sign-up. The two accounts (ids `A` and `B`) are created from the command line. The password is asked for twice and is not shown or stored in shell history. Add `--remote` to write to production instead of the local database.
+
+```bash
+npm run user:create -- --id A --name <name> --email <email>
+npm run user:reset-password -- --email <email>    # also signs the account out everywhere
+```
+
 ## Branches
 
 - `main` — production
