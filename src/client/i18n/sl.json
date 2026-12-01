@@ -1,5 +1,8 @@
 {
-  "app": { "name": "kolkdamo", "tagline": "Skupni računi in nakupi" },
+  "app": {
+    "name": "kolkdamo",
+    "tagline": "Skupni računi in nakupi"
+  },
   "nav": {
     "label": "Glavni meni",
     "receipts": "Računi",
@@ -39,7 +42,33 @@
     "language": "Jezik",
     "languageName": "Slovenščina",
     "languageSwitch": "Jezik aplikacije: slovenščina. Preklopi na angleščino.",
-    "version": "Različica"
+    "version": "Različica",
+    "signedIn": "Ta naprava je prijavljena",
+    "signOut": "Odjava"
   },
-  "notFound": { "title": "Strani ni", "back": "Nazaj na račune" }
+  "notFound": {
+    "title": "Strani ni",
+    "back": "Nazaj na račune"
+  },
+  "login": {
+    "title": "Prijava",
+    "tagline": "Skupni računi in nakupi. Za naju dva.",
+    "email": "E-pošta",
+    "emailPlaceholder": "ime@primer.si",
+    "password": "Geslo",
+    "passwordPlaceholder": "Vnesi geslo",
+    "showPassword": "Pokaži geslo",
+    "hidePassword": "Skrij geslo",
+    "submit": "Prijava",
+    "submitting": "Prijavljam …",
+    "or": "ali",
+    "faceId": "Prijava s Face ID",
+    "errors": {
+      "invalid_credentials": "Napačna e-pošta ali geslo.",
+      "too_many_attempts": "Preveč poskusov, poskusi čez 15 min.",
+      "invalid_input": "Vnesi veljavno e-pošto in geslo.",
+      "network": "Ni povezave. Poskusi znova.",
+      "internal": "Nekaj je šlo narobe. Poskusi znova."
+    }
+  }
 }

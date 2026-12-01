@@ -1,6 +1,8 @@
 import type { RouteObject } from 'react-router'
+import { GuestOnly, RequireAuth } from './auth/guards'
 import { AppShell } from './components/AppShell'
 import { ListsPage } from './pages/ListsPage'
+import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ReceiptsPage } from './pages/ReceiptsPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -8,7 +10,19 @@ import { StatsPage } from './pages/StatsPage'
 
 export const routes: RouteObject[] = [
   {
-    element: <AppShell />,
+    path: '/login',
+    element: (
+      <GuestOnly>
+        <LoginPage />
+      </GuestOnly>
+    ),
+  },
+  {
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
     children: [
       { path: '/', element: <ReceiptsPage /> },
       { path: '/lists', element: <ListsPage /> },

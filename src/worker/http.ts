@@ -1,0 +1,23 @@
+import type { Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import type { ApiErrorCode, AuthUser } from '../shared/schemas'
+import type { Db } from './db'
+
+export type AppEnv = {
+  Bindings: Env
+  Variables: { db: Db; user: AuthUser }
+}
+
+const MESSAGES: Record<ApiErrorCode, string> = {
+  invalid_input: 'Invalid input',
+  invalid_credentials: 'Wrong email or password',
+  too_many_attempts: 'Too many attempts, try again in 15 minutes',
+  unauthorized: 'Sign in required',
+  forbidden_origin: 'Request origin not allowed',
+  not_found: 'Not found',
+  internal: 'Internal error',
+}
+
+export function apiError(c: Context, status: ContentfulStatusCode, code: ApiErrorCode) {
+  return c.json({ error: { code, message: MESSAGES[code] } }, status)
+}
