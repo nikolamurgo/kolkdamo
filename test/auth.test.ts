@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createUserSql } from '../scripts/lib/users'
+import { hashPassword, verifyPassword } from '../src/shared/password'
 import { api, createUser, login } from './helpers'
 
 const A = { email: 'a@example.test', password: 'password-a' }
@@ -78,6 +80,49 @@ describe('POST /api/auth/login', () => {
     const res = await api('/auth/login', { method: 'POST', body })
     expect(res.status).toBe(400)
     expect(await errorCode(res)).toBe('invalid_input')
+  })
+})
+
+describe('password hash upgrade', () => {
+  const storedHash = async () =>
+    (await env.DB.prepare("SELECT password_hash AS h FROM users WHERE id = 'B'").first<{
+      h: string
+    }>())!.h
+
+  it('moves a 100k hash to 30k on the next successful login', async () => {
+    await env.DB.prepare("DELETE FROM users WHERE id = 'B'").run()
+    const old = await hashPassword('password-b', 100_000)
+    await env.DB.prepare(
+      createUserSql({ id: 'B', name: 'Bor', email: 'b@example.test', passwordHash: old }),
+    ).run()
+
+    expect(
+      (
+        await api('/auth/login', {
+          method: 'POST',
+          body: { email: 'b@example.test', password: 'password-b' },
+        })
+      ).status,
+    ).toBe(200)
+    const upgraded = await storedHash()
+    expect(upgraded.startsWith('pbkdf2$30000$')).toBe(true)
+    expect(await verifyPassword('password-b', upgraded)).toBe(true)
+
+    await login('b@example.test', 'password-b')
+    expect(await storedHash()).toBe(upgraded)
+  })
+
+  it('leaves the hash alone after a wrong password', async () => {
+    await env.DB.prepare("DELETE FROM users WHERE id = 'B'").run()
+    const old = await hashPassword('password-b', 100_000)
+    await env.DB.prepare(
+      createUserSql({ id: 'B', name: 'Bor', email: 'b@example.test', passwordHash: old }),
+    ).run()
+    await api('/auth/login', {
+      method: 'POST',
+      body: { email: 'b@example.test', password: 'wrong' },
+    })
+    expect(await storedHash()).toBe(old)
   })
 })
 

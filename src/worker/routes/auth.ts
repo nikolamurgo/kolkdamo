@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { DEFAULT_ITERATIONS, verifyPassword } from '../../shared/password'
+import {
+  DEFAULT_ITERATIONS,
+  hashPassword,
+  needsRehash,
+  verifyPassword,
+} from '../../shared/password'
 import { loginSchema, type AuthUser } from '../../shared/schemas'
 import { users } from '../db/schema'
 import { apiError, type AppEnv } from '../http'
@@ -38,6 +43,13 @@ auth.post('/login', async (c) => {
   }
 
   await clearFailedLogins(db, email)
+  if (needsRehash(user.passwordHash)) {
+    // Moves older hashes to the current iteration count, once, while we know the password.
+    await db
+      .update(users)
+      .set({ passwordHash: await hashPassword(password) })
+      .where(eq(users.id, user.id))
+  }
   await deleteExpiredSessions(db)
   const token = await createSession(db, user.id, c.req.header('User-Agent') ?? null)
   setSessionCookie(c, token)

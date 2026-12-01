@@ -5,8 +5,13 @@
  * Stored format: pbkdf2$<iterations>$<salt_b64>$<hash_b64>
  */
 
-/** 100k is the most Workers' Web Crypto allows. Session 4 measures its CPU cost. */
-export const DEFAULT_ITERATIONS = 100_000
+/**
+ * Iterations for new hashes. Measured on Cloudflare (Session 4): 100k cost about
+ * 23 ms CPU per login, over the free plan's 10 ms; 30k fits with headroom.
+ */
+export const DEFAULT_ITERATIONS = 30_000
+/** The most Workers' Web Crypto allows; older hashes up to this still verify. */
+export const MAX_ITERATIONS = 100_000
 export const MIN_PASSWORD_LENGTH = 8
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -31,11 +36,17 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return constantTimeEqual(hash, parsed.hash)
 }
 
+/** True when a valid hash uses another iteration count than new hashes do. */
+export function needsRehash(stored: string): boolean {
+  const parsed = parseHash(stored)
+  return parsed !== null && parsed.iterations !== DEFAULT_ITERATIONS
+}
+
 export function parseHash(stored: string): { iterations: number; salt: Bytes; hash: Bytes } | null {
   const parts = stored.split('$')
   if (parts.length !== 4 || parts[0] !== 'pbkdf2') return null
   const iterations = Number(parts[1])
-  if (!Number.isInteger(iterations) || iterations < 1 || iterations > DEFAULT_ITERATIONS) {
+  if (!Number.isInteger(iterations) || iterations < 1 || iterations > MAX_ITERATIONS) {
     return null
   }
   try {
