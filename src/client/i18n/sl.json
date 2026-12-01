@@ -25,7 +25,20 @@
   "receipts": {
     "title": "Računi",
     "emptyTitle": "Še ni računov",
-    "emptyBody": "Ko dodaš prvi račun, se prikaže tukaj."
+    "emptyBody": "Ko dodaš prvi račun, se prikaže tukaj.",
+    "greeting": "Živjo, {{name}}",
+    "tabOpen": "Odprti · {{count}}",
+    "tabSettled": "Poravnani",
+    "tabsLabel": "Prikaz računov",
+    "soon": "Kmalu",
+    "paidBy_m": "plačal {{name}}",
+    "paidBy_f": "plačala {{name}}",
+    "you": "Ti",
+    "owesLabel": "{{name}} dolguje {{amount}}",
+    "youOweLabel": "Dolguješ {{amount}}",
+    "loadError": "Računov ni bilo mogoče naložiti.",
+    "retry": "Poskusi znova",
+    "openList": "Odprti računi"
   },
   "lists": {
     "title": "Seznami",
@@ -69,6 +82,51 @@
       "invalid_input": "Vnesi veljavno e-pošto in geslo.",
       "network": "Ni povezave. Poskusi znova.",
       "internal": "Nekaj je šlo narobe. Poskusi znova."
+    }
+  },
+  "balance": {
+    "owedToMe": "{{name}} ti dolguje",
+    "iOwe": "Dolguješ {{name}}",
+    "even": "Sta si kvit",
+    "paidByMe_m": "Plačal si",
+    "paidByMe_f": "Plačala si",
+    "paidByOther_m": "Plačal {{name}}",
+    "paidByOther_f": "Plačala {{name}}",
+    "settleAll_one": "Poravnaj vse ({{count}} račun)",
+    "settleAll_two": "Poravnaj vse ({{count}} računa)",
+    "settleAll_few": "Poravnaj vse ({{count}} računi)",
+    "settleAll_other": "Poravnaj vse ({{count}} računov)"
+  },
+  "manual": {
+    "title": "Strošek brez računa",
+    "back": "Nazaj",
+    "amount": "Znesek",
+    "where": "Kje",
+    "wherePlaceholder": "Trgovina ali kraj",
+    "recentStores": "Pogoste trgovine",
+    "what": "Za kaj",
+    "whatPlaceholder": "npr. zelenjava in sadje",
+    "optional": "neobvezno",
+    "date": "Datum",
+    "today": "Danes, {{date}}",
+    "yesterday": "Včeraj, {{date}}",
+    "chooseDate": "Izberi datum",
+    "previousMonth": "Prejšnji mesec",
+    "nextMonth": "Naslednji mesec",
+    "payer": "Kdo je plačal?",
+    "owner": "Čigav je strošek?",
+    "shared": "Skupno",
+    "owedToMe": "{{name}} ti dolguje",
+    "iOwe": "Dolguješ {{name}}",
+    "nobodyOwes": "Nihče nikomur ne dolguje",
+    "photo": "Priloži fotografijo",
+    "save": "Shrani strošek",
+    "saving": "Shranjujem …",
+    "errors": {
+      "amount": "Vpiši znesek, večji od 0 € (npr. 12,40).",
+      "store": "Vpiši, kje je bil strošek.",
+      "network": "Ni povezave. Strošek ni shranjen, poskusi znova.",
+      "internal": "Strošek ni shranjen. Poskusi znova."
     }
   }
 }

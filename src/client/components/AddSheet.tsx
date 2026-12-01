@@ -1,21 +1,35 @@
 import { Chip, Drawer } from '@heroui/react'
 import { Camera, Image, PencilLine, Plus, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 
-type Option = { icon: LucideIcon; titleKey: string; hintKey: string; primary?: boolean }
+type Option = {
+  icon: LucideIcon
+  titleKey: string
+  hintKey: string
+  primary?: boolean
+  /** Where the option leads; options without one are not built yet. */
+  to?: string
+}
 
 const OPTIONS: Option[] = [
   { icon: Camera, titleKey: 'add.photo', hintKey: 'add.photoHint', primary: true },
   { icon: Image, titleKey: 'add.attach', hintKey: 'add.attachHint' },
-  { icon: PencilLine, titleKey: 'add.manual', hintKey: 'add.manualHint' },
+  {
+    icon: PencilLine,
+    titleKey: 'add.manual',
+    hintKey: 'add.manualHint',
+    to: '/receipts/new/manual',
+  },
 ]
 
 /**
  * The round "+" button and the bottom sheet with the three ways to add a receipt.
- * The options are disabled until their features exist.
+ * Options whose feature isn't built yet are disabled with a "Kmalu" chip.
  */
 export function AddSheet() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
 
   return (
     <Drawer>
@@ -37,12 +51,17 @@ export function AddSheet() {
                   </Drawer.Heading>
                 </Drawer.Header>
                 <Drawer.Body className="flex flex-col gap-2">
-                  {OPTIONS.map(({ icon: Icon, titleKey, hintKey, primary }) => (
+                  {OPTIONS.map(({ icon: Icon, titleKey, hintKey, primary, to }) => (
                     <button
                       key={titleKey}
                       type="button"
-                      disabled
-                      className="flex w-full items-center gap-3.5 rounded-[18px] bg-page p-3.5 text-left text-ink disabled:cursor-not-allowed"
+                      disabled={!to}
+                      onClick={() => {
+                        if (!to) return
+                        close()
+                        void navigate(to)
+                      }}
+                      className="press flex w-full items-center gap-3.5 rounded-[18px] bg-page p-3.5 text-left text-ink disabled:cursor-not-allowed"
                     >
                       <span
                         className={[
@@ -56,9 +75,11 @@ export function AddSheet() {
                         <span className="text-[17px] font-bold">{t(titleKey)}</span>
                         <span className="text-sm text-ink-muted">{t(hintKey)}</span>
                       </span>
-                      <Chip size="sm" variant="soft">
-                        {t('add.soon')}
-                      </Chip>
+                      {!to && (
+                        <Chip size="sm" variant="soft">
+                          {t('add.soon')}
+                        </Chip>
+                      )}
                     </button>
                   ))}
                 </Drawer.Body>

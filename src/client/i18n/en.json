@@ -25,7 +25,20 @@
   "receipts": {
     "title": "Receipts",
     "emptyTitle": "No receipts yet",
-    "emptyBody": "Your first receipt will appear here."
+    "emptyBody": "Your first receipt will appear here.",
+    "greeting": "Hi, {{name}}",
+    "tabOpen": "Open · {{count}}",
+    "tabSettled": "Settled",
+    "tabsLabel": "Receipts view",
+    "soon": "Soon",
+    "paidBy_m": "paid by {{name}}",
+    "paidBy_f": "paid by {{name}}",
+    "you": "You",
+    "owesLabel": "{{name}} owes {{amount}}",
+    "youOweLabel": "You owe {{amount}}",
+    "loadError": "Couldn't load the receipts.",
+    "retry": "Try again",
+    "openList": "Open receipts"
   },
   "lists": {
     "title": "Lists",
@@ -69,6 +82,49 @@
       "invalid_input": "Enter a valid email and password.",
       "network": "No connection. Try again.",
       "internal": "Something went wrong. Try again."
+    }
+  },
+  "balance": {
+    "owedToMe": "{{name}} owes you",
+    "iOwe": "You owe {{name}}",
+    "even": "You're even",
+    "paidByMe_m": "You paid",
+    "paidByMe_f": "You paid",
+    "paidByOther_m": "{{name}} paid",
+    "paidByOther_f": "{{name}} paid",
+    "settleAll_one": "Settle all ({{count}} receipt)",
+    "settleAll_other": "Settle all ({{count}} receipts)"
+  },
+  "manual": {
+    "title": "Expense without a receipt",
+    "back": "Back",
+    "amount": "Amount",
+    "where": "Where",
+    "wherePlaceholder": "Shop or place",
+    "recentStores": "Frequent shops",
+    "what": "What for",
+    "whatPlaceholder": "e.g. fruit and vegetables",
+    "optional": "optional",
+    "date": "Date",
+    "today": "Today, {{date}}",
+    "yesterday": "Yesterday, {{date}}",
+    "chooseDate": "Choose a date",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "payer": "Who paid?",
+    "owner": "Whose expense is it?",
+    "shared": "Shared",
+    "owedToMe": "{{name}} owes you",
+    "iOwe": "You owe {{name}}",
+    "nobodyOwes": "Nobody owes anything",
+    "photo": "Attach a photo",
+    "save": "Save expense",
+    "saving": "Saving …",
+    "errors": {
+      "amount": "Enter an amount above €0 (e.g. 12.40).",
+      "store": "Enter where the expense was.",
+      "network": "No connection. The expense isn't saved, try again.",
+      "internal": "The expense isn't saved. Try again."
     }
   }
 }
