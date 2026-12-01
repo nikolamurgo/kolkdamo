@@ -1,5 +1,8 @@
 {
-  "app": { "name": "kolkdamo", "tagline": "Shared receipts and shopping" },
+  "app": {
+    "name": "kolkdamo",
+    "tagline": "Shared receipts and shopping"
+  },
   "nav": {
     "label": "Main menu",
     "receipts": "Receipts",
@@ -39,7 +42,33 @@
     "language": "Language",
     "languageName": "English",
     "languageSwitch": "App language: English. Switch to Slovenian.",
-    "version": "Version"
+    "version": "Version",
+    "signedIn": "This device is signed in",
+    "signOut": "Sign out"
   },
-  "notFound": { "title": "Page not found", "back": "Back to receipts" }
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to receipts"
+  },
+  "login": {
+    "title": "Sign in",
+    "tagline": "Shared receipts and shopping. For the two of us.",
+    "email": "Email",
+    "emailPlaceholder": "name@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "Enter password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "submit": "Sign in",
+    "submitting": "Signing in …",
+    "or": "or",
+    "faceId": "Sign in with Face ID",
+    "errors": {
+      "invalid_credentials": "Wrong email or password.",
+      "too_many_attempts": "Too many attempts, try again in 15 min.",
+      "invalid_input": "Enter a valid email and password.",
+      "network": "No connection. Try again.",
+      "internal": "Something went wrong. Try again."
+    }
+  }
 }
