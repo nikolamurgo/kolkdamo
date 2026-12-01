@@ -10,6 +10,7 @@ export type AppEnv = {
 
 const MESSAGES: Record<ApiErrorCode, string> = {
   invalid_input: 'Invalid input',
+  invalid_receipt: 'Receipt totals are not valid',
   invalid_credentials: 'Wrong email or password',
   too_many_attempts: 'Too many attempts, try again in 15 minutes',
   unauthorized: 'Sign in required',
