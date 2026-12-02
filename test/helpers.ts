@@ -8,7 +8,16 @@ export const ORIGIN = 'https://kolkdamo.test'
 /** Creates an account. A low iteration count keeps tests fast; verify reads it from the hash. */
 export async function createUser(id: UserId, email: string, password: string, name = `Test ${id}`) {
   const passwordHash = await hashPassword(password, 1_000)
-  await env.DB.prepare(createUserSql({ id, name, email, passwordHash })).run()
+  await env.DB.prepare(
+    createUserSql({
+      id,
+      name,
+      email,
+      passwordHash,
+      gender: id === 'A' ? 'm' : 'f',
+      nameDative: `${name} (dat.)`,
+    }),
+  ).run()
 }
 
 /** Calls the API like the app does: same origin, JSON body, optional session cookie. */

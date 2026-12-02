@@ -10,6 +10,7 @@ import {
   otherUser,
   ownerTotals,
   owedByOther,
+  parseAmount,
   personShares,
   splitReceipt,
   sumDifference,
@@ -331,4 +332,28 @@ describe('formatEur', () => {
   it('rejects fractional cents', () => {
     expect(() => formatEur(10.5, 'sl')).toThrow(RangeError)
   })
+})
+
+describe('parseAmount', () => {
+  it.each([
+    ['12,40', 1240],
+    ['12.40', 1240],
+    ['12,4', 1240],
+    ['12', 1200],
+    ['12,', 1200],
+    ['0,05', 5],
+    ['0', 0],
+    [' 1 234,50 ', 123450],
+    ['12,40 €', 1240],
+    ['100000', 10_000_000],
+  ])('%j → %i', (input, cents) => {
+    expect(parseAmount(input)).toBe(cents)
+  })
+
+  it.each(['', ',', ',50', '12,345', '-5', '1.234,50', 'abc', '12e3', '100000,01', '1000000'])(
+    'rejects %j',
+    (input) => {
+      expect(parseAmount(input)).toBeNull()
+    },
+  )
 })

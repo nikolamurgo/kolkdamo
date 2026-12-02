@@ -229,6 +229,24 @@ export function canConfirmSettlement(settlement: NetSettlement, user: UserId): b
   return settlement.to === null || settlement.to === user
 }
 
+// ---------------------------------------------------------------- input
+
+/** 100.000 €: the most a single amount can be. */
+export const MAX_AMOUNT_CENTS = 10_000_000
+
+/**
+ * Reads an amount typed by a person: "12,40", "12.4", "12", "12,", "1 234,50", "12,40 €".
+ * Returns cents, or null when it is not a valid amount (more than 2 decimals, letters,
+ * negative, over the maximum).
+ */
+export function parseAmount(input: string): number | null {
+  const text = input.replace(/[\s\u00a0€]/g, '')
+  const match = /^(\d{1,6})(?:[.,](\d{0,2}))?$/.exec(text)
+  if (!match) return null
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+  return cents <= MAX_AMOUNT_CENTS ? cents : null
+}
+
 // ---------------------------------------------------------------- formatting
 
 export type MoneyLocale = 'sl' | 'en'

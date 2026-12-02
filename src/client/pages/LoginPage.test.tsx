@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
-import { mockApi, renderApp, TEST_USER, unauthorized } from '../test/render'
+import { mockApi, renderApp, TEST_PARTNER, TEST_USER, unauthorized } from '../test/render'
 
 const loginHeading = () => screen.findByRole('heading', { level: 1, name: 'Prijava' })
 
@@ -28,7 +28,7 @@ describe('login', () => {
   })
 
   it('signs in with email and password and opens the app', async () => {
-    const { calls } = withLoginResponse(200, { user: TEST_USER })
+    const { calls } = withLoginResponse(200, { user: TEST_USER, partner: TEST_PARTNER })
     const { router } = renderApp('/')
     await loginHeading()
     fillAndSubmit()
@@ -41,7 +41,7 @@ describe('login', () => {
   })
 
   it('returns to the page that was asked for', async () => {
-    withLoginResponse(200, { user: TEST_USER })
+    withLoginResponse(200, { user: TEST_USER, partner: TEST_PARTNER })
     const { router } = renderApp('/stats')
     await loginHeading()
     fillAndSubmit()

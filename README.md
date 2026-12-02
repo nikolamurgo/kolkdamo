@@ -37,9 +37,12 @@ npm run db:migrate:remote    # apply to production (before deploying code that n
 There is no sign-up. The two accounts (ids `A` and `B`) are created from the command line. The password is asked for twice and is not shown or stored in shell history. Add `--remote` to write to production instead of the local database.
 
 ```bash
-npm run user:create -- --id A --name <name> --email <email>
+npm run user:create -- --id A --name <name> --dative <name in dative> --gender m|f --email <email>
 npm run user:reset-password -- --email <email>    # also signs the account out everywhere
+npm run user:set-grammar -- --id A --gender m|f --dative <name in dative>
 ```
+
+Gender and the dative form of the name are only used to pick Slovenian word forms (for example "plačal" / "plačala").
 
 ## Branches
 

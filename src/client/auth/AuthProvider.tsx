@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AuthUser, LoginInput } from '../../shared/schemas'
+import type { LoginInput, SessionInfo } from '../../shared/schemas'
 import { api, ApiError, onUnauthorized } from '../lib/api'
 import { AuthContext, type AuthState } from './context'
 
-const SIGNED_OUT: AuthState = { status: 'signedOut', user: null }
+const SIGNED_OUT: AuthState = { status: 'signedOut', user: null, partner: null }
 
 /** Asks the server who is signed in and returns how the state should change. */
 async function checkSession(): Promise<(previous: AuthState) => AuthState> {
   try {
-    const { user } = await api<{ user: AuthUser }>('/auth/me')
-    return () => ({ status: 'signedIn', user })
+    const { user, partner } = await api<SessionInfo>('/auth/me')
+    return () => ({ status: 'signedIn', user, partner })
   } catch (error) {
     // Offline: keep what we knew (a signed-in user keeps using the app shell).
     if (error instanceof ApiError && error.code === 'network') {
@@ -24,7 +24,7 @@ async function checkSession(): Promise<(previous: AuthState) => AuthState> {
  * foreground, so a session that ran out (30 minutes) shows the login screen.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ status: 'loading', user: null })
+  const [state, setState] = useState<AuthState>({ status: 'loading', user: null, partner: null })
 
   useEffect(() => {
     let active = true
@@ -46,8 +46,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (input: LoginInput) => {
-    const { user } = await api<{ user: AuthUser }>('/auth/login', { method: 'POST', body: input })
-    setState({ status: 'signedIn', user })
+    const { user, partner } = await api<SessionInfo>('/auth/login', {
+      method: 'POST',
+      body: input,
+    })
+    setState({ status: 'signedIn', user, partner })
   }, [])
 
   const logout = useCallback(async () => {

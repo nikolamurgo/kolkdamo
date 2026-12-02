@@ -10,7 +10,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { OWNERS } from '../../shared/money'
-import type { UserId } from '../../shared/users'
+import { GENDERS, type UserId } from '../../shared/users'
 
 /** All timestamps are ISO 8601 strings in UTC, e.g. 2026-12-01T09:30:00.000Z. */
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`
@@ -26,6 +26,13 @@ export const users = sqliteTable(
       .notNull()
       .default('sl'),
     createdAt: text('created_at').notNull().default(now),
+    /**
+     * Grammatical gender for Slovenian texts ("plačal" / "plačala"). Its CHECK lives on the
+     * column in migration 0002 (added without rebuilding the users table).
+     */
+    gender: text('gender', { enum: GENDERS }),
+    /** The name in the dative case ("Dolguješ …"); falls back to the name. */
+    nameDative: text('name_dative'),
   },
   (t) => [
     check('users_id_check', sql`${t.id} IN ('A', 'B')`),

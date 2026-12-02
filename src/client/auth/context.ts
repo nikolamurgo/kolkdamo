@@ -1,10 +1,11 @@
 import { createContext, use } from 'react'
-import type { AuthUser, LoginInput } from '../../shared/schemas'
+import type { AuthUser, LoginInput, Person } from '../../shared/schemas'
 
 export type AuthState =
-  | { status: 'loading'; user: null }
-  | { status: 'signedIn'; user: AuthUser }
-  | { status: 'signedOut'; user: null }
+  | { status: 'loading'; user: null; partner: null }
+  /** `partner` is the other person; null only before their account exists. */
+  | { status: 'signedIn'; user: AuthUser; partner: Person | null }
+  | { status: 'signedOut'; user: null; partner: null }
 
 export type AuthContextValue = AuthState & {
   login: (input: LoginInput) => Promise<void>

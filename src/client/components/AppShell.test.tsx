@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '../i18n'
 import { mockApi, renderApp } from '../test/render'
@@ -66,14 +66,20 @@ describe('app shell', () => {
     await act(() => setLanguage('sl'))
   })
 
-  it('opens the add sheet with three options that are not available yet', async () => {
-    renderApp('/')
+  it('opens the add sheet; only the manual expense works so far', async () => {
+    const { router } = renderApp('/')
     fireEvent.click(await screen.findByRole('button', { name: 'Dodaj račun' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Dodaj račun' })).toBeTruthy()
-    for (const name of [/Fotografiraj račun/, /Priloži fotografijo/, /Vnesi brez računa/]) {
+    for (const name of [/Fotografiraj račun/, /Priloži fotografijo/]) {
       const option = within(dialog).getByRole('button', { name })
       expect((option as HTMLButtonElement).disabled).toBe(true)
+      expect(option.textContent).toContain('Kmalu')
     }
+    const manual = within(dialog).getByRole('button', { name: /Vnesi brez računa/ })
+    expect((manual as HTMLButtonElement).disabled).toBe(false)
+    expect(manual.textContent).not.toContain('Kmalu')
+    fireEvent.click(manual)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/receipts/new/manual'))
   })
 })
