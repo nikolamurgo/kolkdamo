@@ -78,11 +78,47 @@ describe('home screen (Računi)', () => {
     expect(screen.getByRole('button', { name: /Poravnaj vse \(1 račun\)/ })).toBeTruthy()
   })
 
+  it('shows the direction at a glance: colour, verb and arrow', async () => {
+    mockApi({ receipts: [receipt('Lidl', '2026-11-27', 'A', 4280, 'S')] })
+    renderApp('/')
+    const card = await screen.findByRole('region', { name: /^Dobiš · 21,40/ })
+    expect(card.getAttribute('data-direction')).toBe('owed_to_me')
+    expect(card.className).toContain('bg-brand-dark')
+    expect(screen.getByTestId('balance-verb').textContent).toBe('Dobiš')
+    expect(card.querySelector('.balance-arrow')!.getAttribute('class')).not.toContain('rotate-180')
+  })
+
+  it('turns red with "Plačaš" and the arrow pointing out when the user owes', async () => {
+    mockApi({ receipts: [receipt('Hofer', '2026-11-20', 'B', 1000, 'S')] })
+    renderApp('/')
+    const card = await screen.findByRole('region', { name: /^Plačaš · 5,00\s€ · Dolguješ Boru/ })
+    expect(card.getAttribute('data-direction')).toBe('i_owe')
+    expect(card.className).toContain('bg-due-dark')
+    expect(screen.getByTestId('balance-verb').textContent).toBe('Plačaš')
+    expect(card.querySelector('.balance-arrow')!.getAttribute('class')).toContain('rotate-180')
+  })
+
+  it('animates only when the direction changes on screen, not on the first load', async () => {
+    const { receipts } = mockApi({ receipts: [receipt('Lidl', '2026-11-27', 'A', 1000, 'S')] })
+    renderApp('/')
+    const card = await screen.findByRole('region', { name: /^Dobiš/ })
+    expect(card.className).not.toContain('balance-animated')
+
+    // Bor adds a bigger receipt he paid; the app comes back to the foreground.
+    receipts.unshift(receipt('Spar', '2026-11-28', 'B', 5000, 'S'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(card.getAttribute('data-direction')).toBe('i_owe'))
+    expect(card.className).toContain('balance-animated')
+    expect(card.className).toContain('bg-due-dark')
+    expect(screen.getByTestId('balance-verb').textContent).toBe('Plačaš')
+  })
+
   it('uses the plain name in English', async () => {
     localStorage.setItem('kd.lang', 'en')
     mockApi({ receipts: [receipt('Hofer', '2026-11-20', 'B', 1000, 'S')] })
     renderApp('/')
     expect(await screen.findByText('You owe Bor')).toBeTruthy()
+    expect(screen.getByTestId('balance-verb').textContent).toBe('You pay')
   })
 
   it('shows no debt pill when nobody owes anything for a receipt', async () => {

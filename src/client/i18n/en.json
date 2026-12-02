@@ -100,7 +100,9 @@
     "paidByOther_m": "{{name}} paid",
     "paidByOther_f": "{{name}} paid",
     "settleAll_one": "Settle all ({{count}} receipt)",
-    "settleAll_other": "Settle all ({{count}} receipts)"
+    "settleAll_other": "Settle all ({{count}} receipts)",
+    "youGet": "You get",
+    "youPay": "You pay"
   },
   "manual": {
     "title": "Expense without a receipt",

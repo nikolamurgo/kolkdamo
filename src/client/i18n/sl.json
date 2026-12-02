@@ -102,7 +102,9 @@
     "settleAll_one": "Poravnaj vse ({{count}} račun)",
     "settleAll_two": "Poravnaj vse ({{count}} računa)",
     "settleAll_few": "Poravnaj vse ({{count}} računi)",
-    "settleAll_other": "Poravnaj vse ({{count}} računov)"
+    "settleAll_other": "Poravnaj vse ({{count}} računov)",
+    "youGet": "Dobiš",
+    "youPay": "Plačaš"
   },
   "manual": {
     "title": "Strošek brez računa",
