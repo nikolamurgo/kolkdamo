@@ -24,7 +24,7 @@ export function BalanceCard({
     : balance.direction === 'owed_to_me'
       ? t('balance.owedToMe', { name: partnerName })
       : balance.direction === 'i_owe'
-        ? t('balance.iOwe', { name: dativeOf(partner) })
+        ? t('balance.iOwe', { name: partner?.name ?? '', dative: dativeOf(partner) })
         : t('balance.even')
 
   return (

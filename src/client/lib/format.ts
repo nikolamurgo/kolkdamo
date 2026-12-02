@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { todayIso } from '../../shared/dates'
 import { formatEur } from '../../shared/money'
 import { isLanguage, localeFor, type Language } from '../i18n'
 
@@ -30,6 +31,23 @@ export function formatLongDate(isoDate: string, lang: Language): string {
   }).format(asUtc(isoDate))
 }
 
+/** "Ponedeljek, 30. 11. 2026" (sl) or "Monday, 30 Nov 2026" (en), for the receipt detail. */
+export function formatWeekdayDate(isoDate: string, lang: Language): string {
+  const text = new Intl.DateTimeFormat(localeFor(lang), {
+    weekday: 'long',
+    day: 'numeric',
+    month: lang === 'sl' ? 'numeric' : 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(asUtc(isoDate))
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** The calendar day (in Ljubljana) of a stored timestamp such as `settled_at`. */
+export function dayOf(timestamp: string): string {
+  return todayIso(new Date(timestamp))
+}
+
 /** Formatters for the current UI language. */
 export function useFormat() {
   const { i18n } = useTranslation()
@@ -39,5 +57,6 @@ export function useFormat() {
     money: (cents: number) => formatEur(cents, lang),
     shortDate: (isoDate: string) => formatShortDate(isoDate, lang),
     longDate: (isoDate: string) => formatLongDate(isoDate, lang),
+    weekdayDate: (isoDate: string) => formatWeekdayDate(isoDate, lang),
   }
 }

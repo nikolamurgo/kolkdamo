@@ -12,7 +12,10 @@ export function genderOf(person: Pick<Person, 'gender'> | null): Gender {
   return person?.gender ?? 'm'
 }
 
-/** For "Dolguješ …": the dative, or the plain name when none is set. */
+/**
+ * For "Dolguješ …": the dative, or the plain name when none is set. Passed to the
+ * texts as `dative` next to `name`; only the Slovenian texts use it.
+ */
 export function dativeOf(person: Pick<Person, 'name' | 'nameDative'> | null): string {
   return person?.nameDative ?? person?.name ?? ''
 }

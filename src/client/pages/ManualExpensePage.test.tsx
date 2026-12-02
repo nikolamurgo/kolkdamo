@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { todayIso } from '../../shared/dates'
 import { formatLongDate } from '../lib/format'
-import { mockApi, renderApp } from '../test/render'
+import type { ReceiptSummary } from '../../shared/schemas'
+import { fakeReceipt, mockApi, renderApp } from '../test/render'
 
 // The signed-in test user is A ("Ana", f); the partner is B ("Bor", m).
 const nbsp = (s: string | null | undefined) => (s ?? '').replace(/\u00a0/g, ' ')
@@ -130,5 +131,81 @@ describe('Strošek brez računa', () => {
     const photo = screen.getByRole('button', { name: /Priloži fotografijo/ })
     expect((photo as HTMLButtonElement).disabled).toBe(true)
     expect(photo.textContent).toContain('Kmalu')
+  })
+})
+
+describe('Uredi strošek', () => {
+  function existing(overrides: Partial<ReceiptSummary> = {}): ReceiptSummary {
+    return {
+      ...fakeReceipt(
+        {
+          source: 'manual',
+          store: 'Tržnica',
+          description: 'Zelenjava',
+          date: '2026-11-28',
+          payer: 'B',
+          totalCents: 1240,
+          items: [{ name: 'Zelenjava', priceCents: 1240, owner: 'A' }],
+        },
+        'B',
+      ),
+      ...overrides,
+    }
+  }
+
+  it('fills the form from the receipt and saves the changes in place', async () => {
+    const r = existing()
+    const { calls, receipts } = mockApi({ receipts: [r] })
+    const { router } = renderApp(`/receipts/${r.id}/edit`)
+    await screen.findByRole('heading', { name: 'Uredi strošek' })
+    expect(amountInput().value).toBe('12,40')
+    expect(storeInput().value).toBe('Tržnica')
+    expect((screen.getByLabelText(/Za kaj/) as HTMLInputElement).value).toBe('Zelenjava')
+    expect(screen.getByRole('button', { name: /28\. 11\. 2026/ })).toBeTruthy()
+    expect(screen.getAllByRole('radio', { name: 'Bor' })[0]).toHaveProperty('checked', true)
+    expect(screen.getAllByRole('radio', { name: 'Ana' })[1]).toHaveProperty('checked', true)
+
+    fireEvent.change(amountInput(), { target: { value: '15' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Skupno' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Shrani spremembe' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/receipts/${r.id}`))
+    const patch = calls.find((c) => c.method === 'PATCH')
+    expect(patch?.path).toBe(`/api/receipts/${r.id}`)
+    expect(patch?.body).toMatchObject({
+      store: 'Tržnica',
+      description: 'Zelenjava',
+      date: '2026-11-28',
+      payer: 'B',
+      totalCents: 1500,
+      items: [{ name: 'Zelenjava', priceCents: 1500, owner: 'S' }],
+    })
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    // Ana edited Bor's receipt, so it is marked.
+    expect(receipts[0]).toMatchObject({ editedBy: 'A', totalCents: 1500 })
+    expect(await screen.findByText(/Uredila Ana/)).toBeTruthy()
+  })
+
+  it('refuses to edit a settled receipt', async () => {
+    const r = existing({ status: 'settled', settledAt: '2026-11-30T10:00:00.000Z' })
+    mockApi({ receipts: [r] })
+    renderApp(`/receipts/${r.id}/edit`)
+    expect((await screen.findByRole('alert')).textContent).toContain('ni več mogoče urejati')
+    expect(screen.queryByRole('button', { name: 'Shrani spremembe' })).toBeNull()
+  })
+
+  it('says so when it was settled while editing', async () => {
+    const r = existing()
+    mockApi({
+      receipts: [r],
+      handler: ({ method }) =>
+        method === 'PATCH'
+          ? { status: 409, body: { error: { code: 'receipt_settled' } } }
+          : undefined,
+    })
+    renderApp(`/receipts/${r.id}/edit`)
+    await screen.findByRole('heading', { name: 'Uredi strošek' })
+    fireEvent.click(screen.getByRole('button', { name: 'Shrani spremembe' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('medtem poravnan')
   })
 })

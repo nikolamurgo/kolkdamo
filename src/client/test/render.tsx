@@ -8,6 +8,7 @@ import type {
   BalanceInfo,
   CreateReceiptInput,
   Person,
+  ReceiptDetail,
   ReceiptSummary,
 } from '../../shared/schemas'
 import { AuthProvider } from '../auth/AuthProvider'
@@ -24,6 +25,15 @@ export const TEST_USER: AuthUser = {
 }
 export const TEST_PARTNER: Person = { id: 'B', name: 'Bor', gender: 'm', nameDative: 'Boru' }
 
+/** The other account, as /auth/me returns it for `user`. */
+function partnerOf(user: AuthUser): Person {
+  if (user.id === 'B') {
+    const { id, name, gender, nameDative } = TEST_USER
+    return { id, name, gender, nameDative }
+  }
+  return TEST_PARTNER
+}
+
 type FakeResponse = { status: number; body?: unknown }
 /** Return undefined to fall through to the default answers. */
 type Handler = (req: { path: string; method: string; body: unknown }) => FakeResponse | undefined
@@ -37,6 +47,7 @@ export function mockApi(
 ) {
   let user = options.user === undefined ? TEST_USER : options.user
   const receipts: ReceiptSummary[] = [...(options.receipts ?? [])]
+  const items = new Map<string, ReceiptDetail['items']>()
   const calls: { path: string; method: string; body: unknown }[] = []
   const fallback = ({
     path,
@@ -48,7 +59,7 @@ export function mockApi(
     body: unknown
   }): FakeResponse => {
     if (path === '/api/auth/me') {
-      return user ? { status: 200, body: { user, partner: TEST_PARTNER } } : unauthorized()
+      return user ? { status: 200, body: { user, partner: partnerOf(user) } } : unauthorized()
     }
     if (path === '/api/auth/logout') {
       user = null
@@ -58,10 +69,65 @@ export function mockApi(
     if (path === '/api/receipts' && method === 'POST') {
       const receipt = fakeReceipt(body as CreateReceiptInput, user.id)
       receipts.unshift(receipt)
+      items.set(receipt.id, itemsOf(body as CreateReceiptInput))
       return { status: 201, body: { receipt } }
     }
     if (path === '/api/receipts?status=open') {
       return { status: 200, body: { receipts: receipts.filter((r) => r.status === 'open') } }
+    }
+    if (path.startsWith('/api/receipts?status=settled')) {
+      // Pages of two, so tests can reach "Naloži več"; the cursor is the next index.
+      const start = Number(new URLSearchParams(path.split('?')[1]).get('cursor') ?? 0)
+      const settled = receipts.filter((r) => r.status === 'settled')
+      const page = settled.slice(start, start + SETTLED_PAGE)
+      const next = start + SETTLED_PAGE < settled.length ? String(start + SETTLED_PAGE) : null
+      return { status: 200, body: { receipts: page, nextCursor: next } }
+    }
+    const match = /^\/api\/receipts\/([^/?]+)(\/settle)?$/.exec(path)
+    if (match) {
+      const index = receipts.findIndex((r) => r.id === decodeURIComponent(match[1]!))
+      const receipt = receipts[index]
+      if (!receipt) return { status: 404, body: { error: { code: 'not_found' } } }
+      if (match[2] && method === 'POST') {
+        if (receipt.payer !== user.id) return apiError(403, 'forbidden')
+        if (receipt.status !== 'open') return apiError(409, 'receipt_settled')
+        receipts[index] = { ...receipt, status: 'settled', settledAt: new Date().toISOString() }
+        return { status: 200, body: { receipt: receipts[index] } }
+      }
+      if (method === 'DELETE') {
+        if (receipt.createdBy !== user.id) return apiError(403, 'forbidden')
+        if (receipt.status !== 'open') return apiError(409, 'receipt_settled')
+        receipts.splice(index, 1)
+        return { status: 204 }
+      }
+      if (method === 'PATCH') {
+        if (receipt.status !== 'open') return apiError(409, 'receipt_settled')
+        const input = body as CreateReceiptInput
+        const updated = fakeReceipt(input, receipt.createdBy)
+        const mark =
+          user.id === receipt.createdBy
+            ? { editedBy: receipt.editedBy, editedAt: receipt.editedAt }
+            : { editedBy: user.id, editedAt: new Date().toISOString() }
+        receipts[index] = { ...updated, id: receipt.id, createdAt: receipt.createdAt, ...mark }
+        items.set(receipt.id, itemsOf(input))
+        return { status: 200, body: { receipt: receipts[index] } }
+      }
+      const detail: ReceiptDetail = {
+        ...receipt,
+        archived: false,
+        items: items.get(receipt.id) ?? [
+          {
+            id: `${receipt.id}-0`,
+            position: 0,
+            name: receipt.description ?? receipt.store,
+            quantityText: null,
+            priceCents: receipt.totalCents,
+            discountCents: 0,
+            owner: receipt.sCents > 0 ? 'S' : receipt.aCents > 0 ? 'A' : 'B',
+          },
+        ],
+      }
+      return { status: 200, body: { receipt: detail } }
     }
     if (path === '/api/balance') {
       const open = receipts.filter((r) => r.status === 'open')
@@ -72,6 +138,7 @@ export function mockApi(
         openCount: open.length,
         paidByMeCents: paid(true),
         paidByOtherCents: paid(false),
+        settledCount: receipts.filter((r) => r.status === 'settled').length,
       }
       return { status: 200, body: balance }
     }
@@ -99,6 +166,25 @@ export function mockApi(
 
 let nextId = 1
 
+/** Page size of the fake settled list. */
+export const SETTLED_PAGE = 2
+
+function apiError(status: number, code: string): FakeResponse {
+  return { status, body: { error: { code } } }
+}
+
+function itemsOf(input: CreateReceiptInput): ReceiptDetail['items'] {
+  return input.items.map((item, position) => ({
+    id: `item${nextId++}`,
+    position,
+    name: item.name,
+    quantityText: item.quantityText ?? null,
+    priceCents: item.priceCents,
+    discountCents: item.discountCents ?? 0,
+    owner: item.owner,
+  }))
+}
+
 /** A receipt as the server would save it, with the split worked out by the shared math. */
 export function fakeReceipt(input: CreateReceiptInput, createdBy: AuthUser['id']): ReceiptSummary {
   const split = splitReceipt(input.payer, input.items)
@@ -118,6 +204,8 @@ export function fakeReceipt(input: CreateReceiptInput, createdBy: AuthUser['id']
     settledAt: null,
     createdBy,
     createdAt: new Date().toISOString(),
+    editedBy: null,
+    editedAt: null,
   }
 }
 
