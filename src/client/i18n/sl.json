@@ -28,7 +28,7 @@
     "emptyBody": "Ko dodaš prvi račun, se prikaže tukaj.",
     "greeting": "Živjo, {{name}}",
     "tabOpen": "Odprti · {{count}}",
-    "tabSettled": "Poravnani",
+    "tabSettled": "Poravnani · {{count}}",
     "tabsLabel": "Prikaz računov",
     "soon": "Kmalu",
     "paidBy_m": "plačal {{name}}",
@@ -38,7 +38,14 @@
     "youOweLabel": "Dolguješ {{amount}}",
     "loadError": "Računov ni bilo mogoče naložiti.",
     "retry": "Poskusi znova",
-    "openList": "Odprti računi"
+    "openList": "Odprti računi",
+    "settledList": "Poravnani računi",
+    "settledEmptyTitle": "Še ni poravnanih računov",
+    "settledEmptyBody": "Ko plačnik potrdi plačilo, se račun prikaže tukaj.",
+    "loadMore": "Naloži več",
+    "loadingMore": "Nalagam …",
+    "edited": "urejeno",
+    "settledPill": "Poravnano"
   },
   "lists": {
     "title": "Seznami",
@@ -86,7 +93,7 @@
   },
   "balance": {
     "owedToMe": "{{name}} ti dolguje",
-    "iOwe": "Dolguješ {{name}}",
+    "iOwe": "Dolguješ {{dative}}",
     "even": "Sta si kvit",
     "paidByMe_m": "Plačal si",
     "paidByMe_f": "Plačala si",
@@ -95,7 +102,9 @@
     "settleAll_one": "Poravnaj vse ({{count}} račun)",
     "settleAll_two": "Poravnaj vse ({{count}} računa)",
     "settleAll_few": "Poravnaj vse ({{count}} računi)",
-    "settleAll_other": "Poravnaj vse ({{count}} računov)"
+    "settleAll_other": "Poravnaj vse ({{count}} računov)",
+    "youGet": "Dobiš",
+    "youPay": "Plačaš"
   },
   "manual": {
     "title": "Strošek brez računa",
@@ -117,7 +126,7 @@
     "owner": "Čigav je strošek?",
     "shared": "Skupno",
     "owedToMe": "{{name}} ti dolguje",
-    "iOwe": "Dolguješ {{name}}",
+    "iOwe": "Dolguješ {{dative}}",
     "nobodyOwes": "Nihče nikomur ne dolguje",
     "photo": "Priloži fotografijo",
     "save": "Shrani strošek",
@@ -126,7 +135,62 @@
       "amount": "Vpiši znesek, večji od 0 € (npr. 12,40).",
       "store": "Vpiši, kje je bil strošek.",
       "network": "Ni povezave. Strošek ni shranjen, poskusi znova.",
-      "internal": "Strošek ni shranjen. Poskusi znova."
-    }
+      "internal": "Strošek ni shranjen. Poskusi znova.",
+      "settled": "Račun je bil medtem poravnan, zato ga ni več mogoče urejati."
+    },
+    "editTitle": "Uredi strošek",
+    "saveChanges": "Shrani spremembe"
+  },
+  "detail": {
+    "title": "Račun",
+    "back": "Nazaj",
+    "edit": "Uredi",
+    "statusOpen": "Odprt",
+    "statusSettled": "Poravnan",
+    "editedBy_m": "Uredil {{name}} · {{date}}",
+    "editedBy_f": "Uredila {{name}} · {{date}}",
+    "breakdown": "Razdelitev",
+    "shared": "Skupno",
+    "sharedEach": "po {{amount}}",
+    "itemCount_one": "{{count}} artikel",
+    "itemCount_two": "{{count}} artikla",
+    "itemCount_few": "{{count}} artikli",
+    "itemCount_other": "{{count}} artiklov",
+    "allItems": "Vsi artikli · {{count}}",
+    "discount": "popust {{amount}}",
+    "paid_m": "{{name}} je plačal {{amount}}",
+    "paid_f": "{{name}} je plačala {{amount}}",
+    "confirmTitle_m": "Ali ti je {{name}} nakazal {{amount}}?",
+    "confirmTitle_f": "Ali ti je {{name}} nakazala {{amount}}?",
+    "confirmBody": "Račun se premakne med poravnane. Tega ni mogoče razveljaviti.",
+    "confirmYes_m": "Da, prejel sem {{amount}}",
+    "confirmYes_f": "Da, prejela sem {{amount}}",
+    "close": "Zapri račun",
+    "closeTitle": "Zapreš račun?",
+    "closeBody": "Nihče nikomur ne dolguje, zato se račun samo premakne med poravnane. Tega ni mogoče razveljaviti.",
+    "closeYes": "Da, zapri račun",
+    "waitHint": "{{name}} potrdi, ko prejme denar.",
+    "closeHint": "Nihče nikomur ne dolguje. {{name}} lahko zapre račun.",
+    "delete": "Izbriši račun",
+    "deleteTitle": "Izbrišeš račun?",
+    "deleteBody": "Račun {{store}} ({{amount}}) bo izbrisan za oba. Tega ni mogoče razveljaviti.",
+    "deleteYes": "Da, izbriši",
+    "cancel": "Prekliči",
+    "settledNote": "Poravnano {{date}}",
+    "notFoundTitle": "Tega računa ni",
+    "notFoundBody": "Morda je bil izbrisan.",
+    "home": "Na začetek",
+    "loadError": "Računa ni bilo mogoče naložiti.",
+    "errors": {
+      "receipt_settled": "Račun je že poravnan.",
+      "forbidden": "Tega ne moreš narediti.",
+      "not_found": "Tega računa ni več.",
+      "network": "Ni povezave. Poskusi znova.",
+      "internal": "Ni uspelo. Poskusi znova."
+    },
+    "paidToMe_m": "{{name}} ti je plačal",
+    "paidToMe_f": "{{name}} ti je plačala",
+    "iPaid_m": "Plačal si {{dative}}",
+    "iPaid_f": "Plačala si {{dative}}"
   }
 }

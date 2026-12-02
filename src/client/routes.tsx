@@ -3,8 +3,9 @@ import { GuestOnly, RequireAuth } from './auth/guards'
 import { AppShell } from './components/AppShell'
 import { ListsPage } from './pages/ListsPage'
 import { LoginPage } from './pages/LoginPage'
-import { ManualExpensePage } from './pages/ManualExpensePage'
+import { EditExpensePage, ManualExpensePage } from './pages/ManualExpensePage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ReceiptDetailPage } from './pages/ReceiptDetailPage'
 import { ReceiptsPage } from './pages/ReceiptsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StatsPage } from './pages/StatsPage'
@@ -24,6 +25,22 @@ export const routes: RouteObject[] = [
     element: (
       <RequireAuth>
         <ManualExpensePage />
+      </RequireAuth>
+    ),
+  },
+  {
+    path: '/receipts/:id',
+    element: (
+      <RequireAuth>
+        <ReceiptDetailPage />
+      </RequireAuth>
+    ),
+  },
+  {
+    path: '/receipts/:id/edit',
+    element: (
+      <RequireAuth>
+        <EditExpensePage />
       </RequireAuth>
     ),
   },

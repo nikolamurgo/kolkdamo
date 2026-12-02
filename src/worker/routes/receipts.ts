@@ -1,12 +1,15 @@
-import { desc, eq, sql } from 'drizzle-orm'
-import { Hono } from 'hono'
+import { and, asc, desc, eq, lt, or, sql } from 'drizzle-orm'
+import { Hono, type Context } from 'hono'
 import { balanceFor, splitReceipt } from '../../shared/money'
 import {
   createReceiptSchema,
   receiptStatusSchema,
   type BalanceInfo,
+  type ReceiptDetail,
+  type ReceiptPage,
   type ReceiptSummary,
 } from '../../shared/schemas'
+import type { Db } from '../db'
 import { receiptItems, receipts } from '../db/schema'
 import { apiError, type AppEnv } from '../http'
 
@@ -27,26 +30,62 @@ const summaryColumns = {
   settledAt: receipts.settledAt,
   createdBy: receipts.createdBy,
   createdAt: receipts.createdAt,
+  editedBy: receipts.editedBy,
+  editedAt: receipts.editedAt,
 }
 
-/** How many settled receipts the list shows until paging arrives with the Poravnani tab. */
-const SETTLED_LIMIT = 50
+/** Settled receipts per page of the Poravnani tab. */
+export const SETTLED_PAGE_SIZE = 30
+
+/** The receipt as the form sends it, checked and split. Null when it is not valid. */
+async function readReceiptBody(c: Context<AppEnv>) {
+  const parsed = createReceiptSchema.safeParse(await c.req.json().catch(() => null))
+  if (!parsed.success) return { error: 'invalid_input' as const }
+  const input = parsed.data
+  // A manual expense is one positive item whose price is the amount.
+  const [only] = input.items
+  if (input.items.length !== 1 || only!.priceCents <= 0 || input.totalCents !== only!.priceCents) {
+    return { error: 'invalid_input' as const }
+  }
+  const split = splitReceipt(input.payer, input.items)
+  if (split.problems.length > 0) return { error: 'invalid_receipt' as const }
+  return { input, split }
+}
+
+function itemRows(receiptId: string, items: ReturnType<typeof createReceiptSchema.parse>['items']) {
+  return items.map((item, position) => ({
+    id: crypto.randomUUID(),
+    receiptId,
+    position,
+    ...item,
+  }))
+}
+
+async function findSummary(db: Db, id: string) {
+  const [row] = await db.select(summaryColumns).from(receipts).where(eq(receipts.id, id))
+  return row as ReceiptSummary | undefined
+}
+
+/** Cursor for the settled list: the last row's settled time and id. */
+function encodeCursor(row: ReceiptSummary): string {
+  return btoa(`${row.settledAt}|${row.id}`)
+}
+
+function decodeCursor(cursor: string): { settledAt: string; id: string } | null {
+  try {
+    const [settledAt, id] = atob(cursor).split('|')
+    return settledAt && id ? { settledAt, id } : null
+  } catch {
+    return null
+  }
+}
 
 export const receiptsApi = new Hono<AppEnv>()
 
 receiptsApi.post('/', async (c) => {
-  const parsed = createReceiptSchema.safeParse(await c.req.json().catch(() => null))
-  if (!parsed.success) return apiError(c, 400, 'invalid_input')
-  const input = parsed.data
-
-  // A manual expense is one positive item whose price is the amount.
-  const [only] = input.items
-  if (input.items.length !== 1 || only!.priceCents <= 0 || input.totalCents !== only!.priceCents) {
-    return apiError(c, 400, 'invalid_input')
-  }
-
-  const split = splitReceipt(input.payer, input.items)
-  if (split.problems.length > 0) return apiError(c, 400, 'invalid_receipt')
+  const body = await readReceiptBody(c)
+  if ('error' in body) return apiError(c, 400, body.error!)
+  const { input, split } = body
 
   const db = c.var.db
   const id = crypto.randomUUID()
@@ -68,35 +107,164 @@ receiptsApi.post('/', async (c) => {
       createdAt: now,
       updatedAt: now,
     }),
-    db.insert(receiptItems).values(
-      input.items.map((item, position) => ({
-        id: crypto.randomUUID(),
-        receiptId: id,
-        position,
-        ...item,
-      })),
-    ),
+    db.insert(receiptItems).values(itemRows(id, input.items)),
   ])
 
-  const [receipt] = await db.select(summaryColumns).from(receipts).where(eq(receipts.id, id))
-  return c.json({ receipt: receipt as ReceiptSummary }, 201)
+  return c.json({ receipt: await findSummary(db, id) }, 201)
 })
 
 receiptsApi.get('/', async (c) => {
   const status = receiptStatusSchema.safeParse(c.req.query('status') ?? 'open')
   if (!status.success) return apiError(c, 400, 'invalid_input')
+  const db = c.var.db
 
-  const query = c.var.db.select(summaryColumns).from(receipts)
-  const rows =
-    status.data === 'open'
-      ? await query
-          .where(eq(receipts.status, 'open'))
-          .orderBy(desc(receipts.date), desc(receipts.createdAt))
-      : await query
-          .where(eq(receipts.status, 'settled'))
-          .orderBy(desc(receipts.settledAt), desc(receipts.date))
-          .limit(SETTLED_LIMIT)
-  return c.json({ receipts: rows as ReceiptSummary[] })
+  if (status.data === 'open') {
+    const rows = await db
+      .select(summaryColumns)
+      .from(receipts)
+      .where(eq(receipts.status, 'open'))
+      .orderBy(desc(receipts.date), desc(receipts.createdAt))
+    return c.json({ receipts: rows as ReceiptSummary[] })
+  }
+
+  // Settled: newest settlement first, in pages.
+  const cursorText = c.req.query('cursor')
+  const cursor = cursorText ? decodeCursor(cursorText) : null
+  if (cursorText && !cursor) return apiError(c, 400, 'invalid_input')
+  const after = cursor
+    ? or(
+        lt(receipts.settledAt, cursor.settledAt),
+        and(eq(receipts.settledAt, cursor.settledAt), lt(receipts.id, cursor.id)),
+      )
+    : undefined
+  const rows = (await db
+    .select(summaryColumns)
+    .from(receipts)
+    .where(and(eq(receipts.status, 'settled'), after))
+    .orderBy(desc(receipts.settledAt), desc(receipts.id))
+    .limit(SETTLED_PAGE_SIZE + 1)) as ReceiptSummary[]
+  const page = rows.slice(0, SETTLED_PAGE_SIZE)
+  const body: ReceiptPage = {
+    receipts: page,
+    nextCursor: rows.length > SETTLED_PAGE_SIZE ? encodeCursor(page.at(-1)!) : null,
+  }
+  return c.json(body)
+})
+
+receiptsApi.get('/:id', async (c) => {
+  const db = c.var.db
+  const id = c.req.param('id')
+  const [row] = await db
+    .select({ ...summaryColumns, archived: receipts.archived })
+    .from(receipts)
+    .where(eq(receipts.id, id))
+  if (!row) return apiError(c, 404, 'not_found')
+  const items = await db
+    .select({
+      id: receiptItems.id,
+      position: receiptItems.position,
+      name: receiptItems.name,
+      quantityText: receiptItems.quantityText,
+      priceCents: receiptItems.priceCents,
+      discountCents: receiptItems.discountCents,
+      owner: receiptItems.owner,
+    })
+    .from(receiptItems)
+    .where(eq(receiptItems.receiptId, id))
+    .orderBy(asc(receiptItems.position))
+  const receipt: ReceiptDetail = { ...(row as ReceiptSummary & { archived: boolean }), items }
+  return c.json({ receipt })
+})
+
+/** Either person may edit an open receipt; an edit by the non-creator marks it as edited. */
+receiptsApi.patch('/:id', async (c) => {
+  const db = c.var.db
+  const id = c.req.param('id')
+  const current = await findSummary(db, id)
+  if (!current) return apiError(c, 404, 'not_found')
+  if (current.status !== 'open') return apiError(c, 409, 'receipt_settled')
+  if (current.source !== 'manual') return apiError(c, 400, 'invalid_input')
+
+  const body = await readReceiptBody(c)
+  if ('error' in body) return apiError(c, 400, body.error!)
+  const { input, split } = body
+
+  const me = c.var.user.id
+  const now = new Date().toISOString()
+  const mark = me === current.createdBy ? {} : { editedBy: me, editedAt: now }
+  // Guarded by status, so a receipt settled in the meantime is never changed: the items
+  // are then not deleted, the new ones clash on (receipt, position) and the batch rolls back.
+  const stillOpen = and(eq(receipts.id, id), eq(receipts.status, 'open'))
+  const batch = db.batch([
+    db
+      .delete(receiptItems)
+      .where(
+        and(
+          eq(receiptItems.receiptId, id),
+          sql`EXISTS (SELECT 1 FROM receipts WHERE id = ${id} AND status = 'open')`,
+        ),
+      ),
+    db.insert(receiptItems).values(itemRows(id, input.items)),
+    db
+      .update(receipts)
+      .set({
+        store: input.store,
+        description: input.description,
+        date: input.date,
+        payer: input.payer,
+        totalCents: input.totalCents,
+        aCents: split.a,
+        bCents: split.b,
+        sCents: split.s,
+        owedCents: split.owed,
+        updatedAt: now,
+        ...mark,
+      })
+      .where(stillOpen)
+      .returning({ id: receipts.id }),
+  ])
+  const updated = await batch
+    .then(([, , rows]) => rows)
+    .catch(async (error: unknown) => {
+      if ((await findSummary(db, id))?.status === 'open') throw error
+      return []
+    })
+  if (updated.length === 0) return apiError(c, 409, 'receipt_settled')
+  return c.json({ receipt: await findSummary(db, id) })
+})
+
+/** Only the person who created it, and only while it is open. */
+receiptsApi.delete('/:id', async (c) => {
+  const db = c.var.db
+  const id = c.req.param('id')
+  const current = await findSummary(db, id)
+  if (!current) return apiError(c, 404, 'not_found')
+  if (current.createdBy !== c.var.user.id) return apiError(c, 403, 'forbidden')
+  if (current.status !== 'open') return apiError(c, 409, 'receipt_settled')
+  const deleted = await db
+    .delete(receipts)
+    .where(and(eq(receipts.id, id), eq(receipts.status, 'open')))
+    .returning({ id: receipts.id })
+  if (deleted.length === 0) return apiError(c, 409, 'receipt_settled')
+  return c.body(null, 204)
+})
+
+/** The payer confirms they were paid (or closes a receipt where nothing is owed). */
+receiptsApi.post('/:id/settle', async (c) => {
+  const db = c.var.db
+  const id = c.req.param('id')
+  const current = await findSummary(db, id)
+  if (!current) return apiError(c, 404, 'not_found')
+  if (current.payer !== c.var.user.id) return apiError(c, 403, 'forbidden')
+  if (current.status !== 'open') return apiError(c, 409, 'receipt_settled')
+  const now = new Date().toISOString()
+  const settled = await db
+    .update(receipts)
+    .set({ status: 'settled', settledAt: now, updatedAt: now })
+    .where(and(eq(receipts.id, id), eq(receipts.status, 'open')))
+    .returning({ id: receipts.id })
+  if (settled.length === 0) return apiError(c, 409, 'receipt_settled')
+  return c.json({ receipt: await findSummary(db, id) })
 })
 
 export const balanceApi = new Hono<AppEnv>()
@@ -111,6 +279,10 @@ balanceApi.get('/', async (c) => {
     })
     .from(receipts)
     .where(eq(receipts.status, 'open'))
+  const [settled] = await c.var.db
+    .select({ count: sql<number>`count(*)` })
+    .from(receipts)
+    .where(eq(receipts.status, 'settled'))
 
   const { amountCents, direction } = balanceFor(me, open)
   const paidBy = (mine: boolean) =>
@@ -121,6 +293,7 @@ balanceApi.get('/', async (c) => {
     openCount: open.length,
     paidByMeCents: paidBy(true),
     paidByOtherCents: paidBy(false),
+    settledCount: settled?.count ?? 0,
   }
   return c.json(body)
 })

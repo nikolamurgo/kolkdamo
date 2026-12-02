@@ -23,6 +23,7 @@
   --color-due: #dc2626;
   --color-due-tint: #fee2e2;
   --color-due-text: #b91c1c;
+  --color-due-dark: #991b1b;
 
   --color-page: #f4f4f5;
   --color-card: #ffffff;
@@ -196,11 +197,42 @@ body {
   }
 }
 
+/* Balance card: when the direction flips while the screen is open, the colour fades,
+   the arrow turns round and the verb and amount slide in. Not on the first load. */
+.balance-animated {
+  transition:
+    background-color 600ms var(--ease-ios),
+    box-shadow 600ms var(--ease-ios);
+  & .balance-fade {
+    transition: color 600ms var(--ease-ios);
+  }
+  /* Tailwind's rotate-* sets the `rotate` property, not `transform`. */
+  & .balance-arrow {
+    transition: rotate 600ms var(--ease-spring);
+  }
+  & .balance-swap {
+    animation: kd-balance-swap 420ms var(--ease-ios) both;
+  }
+}
+
+@keyframes kd-balance-swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tab-indicator,
   .tab-item,
-  .press {
+  .press,
+  .balance-animated,
+  .balance-animated .balance-fade,
+  .balance-animated .balance-arrow {
     transition: none;
+  }
+  .balance-animated .balance-swap {
+    animation: none;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),

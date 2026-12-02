@@ -1,17 +1,13 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import type { Person, ReceiptSummary } from '../../shared/schemas'
 import { useFormat } from '../lib/format'
-import { genderOf, PERSON_CLASSES } from '../lib/people'
-
-/** Two letters of the store, e.g. "Li" for Lidl, "Mü" for Müller. */
-function storeBadge(store: string): string {
-  const letters = [...store.replace(/[^\p{L}\p{N}]/gu, '')]
-  return (letters[0]?.toUpperCase() ?? '?') + (letters[1]?.toLowerCase() ?? '')
-}
+import { genderOf, initialOf, PERSON_CLASSES } from '../lib/people'
 
 /**
- * One open receipt: store, date, who paid, the total, and a pill with what the
- * non-payer owes (coloured as that person). Opening a receipt comes in Session 7.
+ * One receipt: the payer's avatar (their initial in their colour), store, date, who paid, the total, and a pill with what the
+ * non-payer owes (coloured as that person), or "Poravnano" once settled.
+ * The whole card opens Podrobnosti računa.
  */
 export function ReceiptCard({
   receipt,
@@ -31,12 +27,16 @@ export function ReceiptCard({
   const owed = money(receipt.owedCents)
 
   return (
-    <article className="flex items-center gap-3 rounded-[18px] bg-card p-3.5 shadow-[0_1px_2px_rgb(0_0_0_/_0.04)]">
+    <Link
+      to={`/receipts/${encodeURIComponent(receipt.id)}`}
+      className="press flex items-center gap-3 rounded-[18px] bg-card p-3.5 text-ink no-underline shadow-[0_1px_2px_rgb(0_0_0_/_0.04)] outline-none focus-visible:ring-2 focus-visible:ring-ink"
+    >
       <span
         aria-hidden="true"
-        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-base font-extrabold text-brand"
+        data-testid="payer-avatar"
+        className={`flex size-11 shrink-0 items-center justify-center rounded-full text-base font-bold text-white ${PERSON_CLASSES[receipt.payer].solid}`}
       >
-        {storeBadge(receipt.store)}
+        {initialOf(payer?.name ?? receipt.payer)}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
         <h3 className="m-0 truncate text-base font-semibold">{receipt.store}</h3>
@@ -47,22 +47,33 @@ export function ReceiptCard({
             ? ` · ${receipt.description}`
             : ''}
         </span>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="text-base font-bold">{money(receipt.totalCents)}</span>
-        {receipt.owedCents > 0 && (
-          <span
-            aria-label={
-              iOwe
-                ? t('receipts.youOweLabel', { amount: owed })
-                : t('receipts.owesLabel', { name: partner?.name ?? '', amount: owed })
-            }
-            className={`rounded-full px-2 py-[3px] text-xs font-semibold ${colors.tint} ${colors.text}`}
-          >
-            {iOwe ? t('receipts.you') : (partner?.name ?? '')} {owed}
+        {receipt.editedBy && (
+          <span className="text-xs font-semibold text-ink-muted italic">
+            {t('receipts.edited')}
           </span>
         )}
       </div>
-    </article>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className="text-base font-bold">{money(receipt.totalCents)}</span>
+        {receipt.status === 'settled' ? (
+          <span className="rounded-full bg-brand-tint px-2 py-[3px] text-xs font-semibold text-brand">
+            {t('receipts.settledPill')}
+          </span>
+        ) : (
+          receipt.owedCents > 0 && (
+            <span
+              aria-label={
+                iOwe
+                  ? t('receipts.youOweLabel', { amount: owed })
+                  : t('receipts.owesLabel', { name: partner?.name ?? '', amount: owed })
+              }
+              className={`rounded-full px-2 py-[3px] text-xs font-semibold ${colors.tint} ${colors.text}`}
+            >
+              {iOwe ? t('receipts.you') : (partner?.name ?? '')} {owed}
+            </span>
+          )
+        )}
+      </div>
+    </Link>
   )
 }

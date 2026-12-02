@@ -1,16 +1,17 @@
 import { ChevronLeft, Image } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { todayIso } from '../../shared/dates'
 import { parseAmount, splitReceipt, type Owner } from '../../shared/money'
-import type { CreateReceiptInput, Person } from '../../shared/schemas'
+import type { CreateReceiptInput, Person, ReceiptDetail } from '../../shared/schemas'
 import type { UserId } from '../../shared/users'
 import { useAuth } from '../auth/context'
 import { api, ApiError } from '../lib/api'
 import { useFormat } from '../lib/format'
 import { dativeOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
+import { useBack } from '../lib/useBack'
 import { DateField } from '../receipts/DateField'
 
 const SHARED_CLASS = 'bg-shared'
@@ -20,19 +21,77 @@ const SHARED_CLASS = 'bg-shared'
  * with one item, so settling and statistics treat it like any other.
  */
 export function ManualExpensePage() {
+  return <ExpenseForm />
+}
+
+/** The same form, filled in from an open manual receipt; saving replaces it. */
+export function EditExpensePage() {
+  const { t } = useTranslation()
+  const { id = '' } = useParams()
+  const back = useBack(`/receipts/${encodeURIComponent(id)}`)
+  const { lang } = useFormat()
+  const detail = useApiData<{ receipt: ReceiptDetail }>(`/receipts/${encodeURIComponent(id)}`)
+  const receipt = detail.data?.receipt
+
+  if (detail.error && !receipt) {
+    return (
+      <FullScreenMessage
+        message={t(detail.error.status === 404 ? 'detail.notFoundTitle' : 'detail.loadError')}
+        onBack={back}
+      />
+    )
+  }
+  if (!receipt) return <div aria-busy="true" className="min-h-dvh bg-page" />
+  const [item] = receipt.items
+  if (receipt.status !== 'open' || receipt.source !== 'manual' || !item) {
+    return <FullScreenMessage message={t('manual.errors.settled')} onBack={back} />
+  }
+  return (
+    <ExpenseForm
+      receiptId={receipt.id}
+      initial={{
+        amountText: amountInputText(receipt.totalCents, lang),
+        store: receipt.store,
+        description: receipt.description ?? '',
+        date: receipt.date,
+        payer: receipt.payer,
+        owner: item.owner,
+      }}
+    />
+  )
+}
+
+/** 1240 → "12,40" (sl) or "12.40" (en), as a person would type it. */
+function amountInputText(cents: number, lang: 'sl' | 'en'): string {
+  const text = (cents / 100).toFixed(2)
+  return lang === 'sl' ? text.replace('.', ',') : text
+}
+
+type FormValues = {
+  amountText: string
+  store: string
+  description: string
+  date: string
+  payer: UserId
+  owner: Owner
+}
+
+function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: FormValues }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { money } = useFormat()
   const { user, partner } = useAuth()
   const stores = useApiData<{ stores: string[] }>('/stores/recent')
   const ids = useId()
+  const editing = receiptId !== undefined
+  const back = useBack(editing ? `/receipts/${encodeURIComponent(receiptId)}` : '/')
 
-  const [amountText, setAmountText] = useState('')
-  const [store, setStore] = useState('')
-  const [description, setDescription] = useState('')
-  const [date, setDate] = useState(todayIso)
-  const [payer, setPayer] = useState<UserId>(user?.id ?? 'A')
-  const [owner, setOwner] = useState<Owner>('S')
+  const [amountText, setAmountText] = useState(initial?.amountText ?? '')
+  const [store, setStore] = useState(initial?.store ?? '')
+  const [description, setDescription] = useState(initial?.description ?? '')
+  const [date, setDate] = useState(initial?.date ?? todayIso())
+  const [payer, setPayer] = useState<UserId>(initial?.payer ?? user?.id ?? 'A')
+  const [owner, setOwner] = useState<Owner>(initial?.owner ?? 'S')
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -48,7 +107,7 @@ export function ManualExpensePage() {
       ? t('manual.nobodyOwes')
       : payer === user.id
         ? t('manual.owedToMe', { name: partner?.name ?? '' })
-        : t('manual.iOwe', { name: dativeOf(partner) })
+        : t('manual.iOwe', { name: partner?.name ?? '', dative: dativeOf(partner) })
 
   const people: Person[] = partner ? [user, partner] : [user]
 
@@ -69,11 +128,25 @@ export function ManualExpensePage() {
       items: [{ name: what || store.trim(), priceCents: amount, owner }],
     }
     try {
-      await api('/receipts', { method: 'POST', body })
-      void navigate('/', { replace: true })
+      if (editing) {
+        await api(`/receipts/${encodeURIComponent(receiptId)}`, { method: 'PATCH', body })
+        // Back to the receipt, which loads the saved version.
+        back()
+      } else {
+        await api('/receipts', { method: 'POST', body })
+        void navigate('/', { replace: true })
+      }
     } catch (error) {
-      const network = error instanceof ApiError && error.code === 'network'
-      setSaveError(t(network ? 'manual.errors.network' : 'manual.errors.internal'))
+      const code = error instanceof ApiError ? error.code : 'internal'
+      setSaveError(
+        t(
+          code === 'network'
+            ? 'manual.errors.network'
+            : code === 'receipt_settled'
+              ? 'manual.errors.settled'
+              : 'manual.errors.internal',
+        ),
+      )
       setSaving(false)
     }
   }
@@ -89,12 +162,14 @@ export function ManualExpensePage() {
           <button
             type="button"
             aria-label={t('manual.back')}
-            onClick={() => void navigate(-1)}
+            onClick={back}
             className="press flex size-11 items-center justify-center rounded-full bg-card text-ink"
           >
             <ChevronLeft size={22} aria-hidden="true" />
           </button>
-          <h1 className="m-0 truncate text-center text-[17px] font-bold">{t('manual.title')}</h1>
+          <h1 className="m-0 truncate text-center text-[17px] font-bold">
+            {editing ? t('manual.editTitle') : t('manual.title')}
+          </h1>
         </header>
 
         <Card>
@@ -113,7 +188,7 @@ export function ManualExpensePage() {
               autoComplete="off"
               enterKeyHint="next"
               placeholder="0,00"
-              autoFocus
+              autoFocus={!editing}
               value={amountText}
               onChange={(e) => setAmountText(e.target.value)}
               aria-invalid={showErrors && !amountValid}
@@ -262,11 +337,29 @@ export function ManualExpensePage() {
               disabled={saving}
               className="press h-[54px] w-full rounded-2xl bg-brand text-[17px] font-bold text-white disabled:opacity-60"
             >
-              {saving ? t('manual.saving') : t('manual.save')}
+              {saving ? t('manual.saving') : editing ? t('manual.saveChanges') : t('manual.save')}
             </button>
           </div>
         </div>
       </form>
+    </div>
+  )
+}
+
+function FullScreenMessage({ message, onBack }: { message: string; onBack: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="pt-safe px-safe flex min-h-dvh flex-col items-center justify-center gap-4 bg-page text-center">
+      <p role="alert" className="m-0 max-w-[320px] text-[15px] text-ink-muted">
+        {message}
+      </p>
+      <button
+        type="button"
+        onClick={onBack}
+        className="press h-11 rounded-2xl bg-brand px-5 text-[15px] font-bold text-white"
+      >
+        {t('manual.back')}
+      </button>
     </div>
   )
 }

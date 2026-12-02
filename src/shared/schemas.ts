@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { isIsoDate, MIN_DATE, todayIso } from './dates'
-import { MAX_AMOUNT_CENTS, OWNERS, type BalanceDirection } from './money'
+import { MAX_AMOUNT_CENTS, OWNERS, type BalanceDirection, type Owner } from './money'
 import { USER_IDS, type Gender, type UserId } from './users'
 
 export const loginSchema = z.object({
@@ -65,6 +65,10 @@ export const createReceiptSchema = z.object({
 })
 export type CreateReceiptInput = z.input<typeof createReceiptSchema>
 
+/** Editing replaces the whole receipt, so it takes the same body as creating one. */
+export const updateReceiptSchema = createReceiptSchema
+export type UpdateReceiptInput = CreateReceiptInput
+
 export const receiptStatusSchema = z.enum(['open', 'settled'])
 export type ReceiptStatus = z.infer<typeof receiptStatusSchema>
 
@@ -85,7 +89,26 @@ export type ReceiptSummary = {
   settledAt: string | null
   createdBy: UserId
   createdAt: string
+  /** The other person (not the creator) edited it last at `editedAt`. */
+  editedBy: UserId | null
+  editedAt: string | null
 }
+
+export type ReceiptItem = {
+  id: string
+  position: number
+  name: string
+  quantityText: string | null
+  priceCents: number
+  discountCents: number
+  owner: Owner
+}
+
+/** Podrobnosti računa: the card plus its items. */
+export type ReceiptDetail = ReceiptSummary & { items: ReceiptItem[]; archived: boolean }
+
+/** A page of the Poravnani tab. */
+export type ReceiptPage = { receipts: ReceiptSummary[]; nextCursor: string | null }
 
 export type BalanceInfo = {
   amountCents: number
@@ -94,12 +117,16 @@ export type BalanceInfo = {
   /** Totals of the open receipts each person paid at the till. */
   paidByMeCents: number
   paidByOtherCents: number
+  /** For the "Poravnani · n" tab. */
+  settledCount: number
 }
 
 /** Error codes the API returns in `{error: {code, message}}`; the client localises them. */
 export type ApiErrorCode =
   | 'invalid_input'
   | 'invalid_receipt'
+  | 'receipt_settled'
+  | 'forbidden'
   | 'invalid_credentials'
   | 'too_many_attempts'
   | 'unauthorized'

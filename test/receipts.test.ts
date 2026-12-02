@@ -1,7 +1,14 @@
 import { env } from 'cloudflare:workers'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { todayIso } from '../src/shared/dates'
-import type { BalanceInfo, CreateReceiptInput, ReceiptSummary } from '../src/shared/schemas'
+import type {
+  BalanceInfo,
+  CreateReceiptInput,
+  ReceiptDetail,
+  ReceiptPage,
+  ReceiptSummary,
+} from '../src/shared/schemas'
+import { SETTLED_PAGE_SIZE } from '../src/worker/routes/receipts'
 import { api, createUser, login } from './helpers'
 
 let cookieA: string
@@ -209,6 +216,7 @@ describe('GET /api/balance', () => {
       openCount: 0,
       paidByMeCents: 0,
       paidByOtherCents: 0,
+      settledCount: 0,
     })
   })
 
@@ -223,6 +231,7 @@ describe('GET /api/balance', () => {
       openCount: 3,
       paidByMeCents: 4280 + 3150,
       paidByOtherCents: 1960,
+      settledCount: 0,
     })
     expect(await balance(cookieB)).toEqual({
       amountCents: 2140 + 3150 - 1960,
@@ -230,6 +239,7 @@ describe('GET /api/balance', () => {
       openCount: 3,
       paidByMeCents: 1960,
       paidByOtherCents: 4280 + 3150,
+      settledCount: 0,
     })
   })
 
@@ -244,6 +254,7 @@ describe('GET /api/balance', () => {
       amountCents: 0,
       direction: 'even',
       openCount: 0,
+      settledCount: 1,
     })
   })
 
@@ -276,5 +287,274 @@ describe('GET /api/stores/recent', () => {
 
   it('requires a session', async () => {
     expect((await api('/stores/recent')).status).toBe(401)
+  })
+})
+
+const settle = (id: string, cookie: string) =>
+  api(`/receipts/${id}/settle`, { method: 'POST', cookie })
+
+const edit = (id: string, body: unknown, cookie: string) =>
+  api(`/receipts/${id}`, { method: 'PATCH', body, cookie })
+
+const remove = (id: string, cookie: string) => api(`/receipts/${id}`, { method: 'DELETE', cookie })
+
+async function detail(id: string, cookie = cookieA) {
+  const res = await api(`/receipts/${id}`, { cookie })
+  expect(res.status).toBe(200)
+  return (await res.json<{ receipt: ReceiptDetail }>()).receipt
+}
+
+const countRows = async (table: string) =>
+  (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())!.n
+
+describe('GET /api/receipts/:id', () => {
+  it('returns the receipt with its items to both people', async () => {
+    const receipt = await createOk(expense({ amount: 1463 }))
+    for (const cookie of [cookieA, cookieB]) {
+      expect(await detail(receipt.id, cookie)).toEqual({
+        ...receipt,
+        archived: false,
+        items: [
+          {
+            id: expect.any(String),
+            position: 0,
+            name: 'Zelenjava in sadje',
+            quantityText: null,
+            priceCents: 1463,
+            discountCents: 0,
+            owner: 'S',
+          },
+        ],
+      })
+    }
+  })
+
+  it('is 404 for an unknown receipt', async () => {
+    const res = await api('/receipts/nope', { cookie: cookieA })
+    expect(res.status).toBe(404)
+    expect(await errorCode(res)).toBe('not_found')
+  })
+
+  it('requires a session', async () => {
+    const receipt = await createOk(expense())
+    expect((await api(`/receipts/${receipt.id}`)).status).toBe(401)
+  })
+})
+
+describe('PATCH /api/receipts/:id', () => {
+  it('replaces the receipt and recomputes the split', async () => {
+    const receipt = await createOk(expense({ amount: 1000, owner: 'S' }))
+    const res = await edit(
+      receipt.id,
+      expense({ amount: 2500, owner: 'B', store: 'Hofer', description: null }),
+      cookieA,
+    )
+    expect(res.status).toBe(200)
+    const { receipt: updated } = await res.json<{ receipt: ReceiptSummary }>()
+    expect(updated).toMatchObject({
+      id: receipt.id,
+      store: 'Hofer',
+      description: null,
+      totalCents: 2500,
+      bCents: 2500,
+      sCents: 0,
+      owedCents: 2500,
+      createdBy: 'A',
+      createdAt: receipt.createdAt,
+    })
+    const { items } = await detail(receipt.id)
+    expect(items).toMatchObject([{ position: 0, priceCents: 2500, owner: 'B' }])
+    expect(await countRows('receipt_items')).toBe(1)
+  })
+
+  it('does not mark an edit by the creator', async () => {
+    const receipt = await createOk(expense())
+    const res = await edit(receipt.id, expense({ amount: 999 }), cookieA)
+    expect(await res.json()).toMatchObject({ receipt: { editedBy: null, editedAt: null } })
+  })
+
+  it('marks an edit by the other person, and the mark stays', async () => {
+    const receipt = await createOk(expense())
+    const first = await (
+      await edit(receipt.id, expense({ amount: 999 }), cookieB)
+    ).json<{
+      receipt: ReceiptSummary
+    }>()
+    expect(first.receipt).toMatchObject({ editedBy: 'B', editedAt: expect.any(String) })
+
+    const second = await (
+      await edit(receipt.id, expense({ amount: 888 }), cookieA)
+    ).json<{
+      receipt: ReceiptSummary
+    }>()
+    expect(second.receipt).toMatchObject({ editedBy: 'B', editedAt: first.receipt.editedAt })
+    expect(second.receipt.totalCents).toBe(888)
+  })
+
+  it('lets the payer be changed', async () => {
+    const receipt = await createOk(expense({ amount: 1000, owner: 'S', payer: 'A' }))
+    const res = await edit(receipt.id, expense({ amount: 1000, owner: 'A', payer: 'B' }), cookieA)
+    expect(await res.json()).toMatchObject({ receipt: { payer: 'B', owedCents: 1000 } })
+  })
+
+  it('refuses a settled receipt and leaves it unchanged', async () => {
+    const receipt = await createOk(expense({ amount: 1000 }))
+    expect((await settle(receipt.id, cookieA)).status).toBe(200)
+    const res = await edit(receipt.id, expense({ amount: 5000 }), cookieA)
+    expect(res.status).toBe(409)
+    expect(await errorCode(res)).toBe('receipt_settled')
+    const after = await detail(receipt.id)
+    expect(after.totalCents).toBe(1000)
+    expect(after.items).toMatchObject([{ priceCents: 1000 }])
+  })
+
+  it('rejects an invalid body and keeps the old items', async () => {
+    const receipt = await createOk(expense({ amount: 1000 }))
+    const res = await edit(receipt.id, expense({ amount: 0 }), cookieA)
+    expect(res.status).toBe(400)
+    expect((await detail(receipt.id)).items).toMatchObject([{ priceCents: 1000 }])
+  })
+
+  it('is 404 for an unknown receipt', async () => {
+    expect((await edit('nope', expense(), cookieA)).status).toBe(404)
+  })
+})
+
+describe('DELETE /api/receipts/:id', () => {
+  it('lets the creator delete an open receipt with its items', async () => {
+    const receipt = await createOk(expense(), cookieB)
+    const res = await remove(receipt.id, cookieB)
+    expect(res.status).toBe(204)
+    expect(await countRows('receipts')).toBe(0)
+    expect(await countRows('receipt_items')).toBe(0)
+  })
+
+  it('does not let the other person delete it', async () => {
+    const receipt = await createOk(expense({ payer: 'B' }))
+    const res = await remove(receipt.id, cookieB)
+    expect(res.status).toBe(403)
+    expect(await errorCode(res)).toBe('forbidden')
+    expect(await countRows('receipts')).toBe(1)
+  })
+
+  it('refuses a settled receipt', async () => {
+    const receipt = await createOk(expense())
+    await settle(receipt.id, cookieA)
+    const res = await remove(receipt.id, cookieA)
+    expect(res.status).toBe(409)
+    expect(await countRows('receipts')).toBe(1)
+  })
+
+  it('is 404 for an unknown receipt', async () => {
+    expect((await remove('nope', cookieA)).status).toBe(404)
+  })
+})
+
+describe('POST /api/receipts/:id/settle', () => {
+  it('lets the payer confirm, which moves it to settled and out of the balance', async () => {
+    const receipt = await createOk(expense({ amount: 1000, owner: 'B' }), cookieB)
+    const res = await settle(receipt.id, cookieA)
+    expect(res.status).toBe(200)
+    const { receipt: settled } = await res.json<{ receipt: ReceiptSummary }>()
+    expect(settled).toMatchObject({ status: 'settled', settledAt: expect.any(String) })
+    expect(await balance(cookieB)).toMatchObject({
+      amountCents: 0,
+      direction: 'even',
+      openCount: 0,
+      settledCount: 1,
+    })
+  })
+
+  it('closes a receipt where nothing is owed', async () => {
+    const receipt = await createOk(expense({ owner: 'A' }))
+    expect(receipt.owedCents).toBe(0)
+    expect((await settle(receipt.id, cookieA)).status).toBe(200)
+  })
+
+  it('does not let the person who owes confirm', async () => {
+    const receipt = await createOk(expense())
+    const res = await settle(receipt.id, cookieB)
+    expect(res.status).toBe(403)
+    expect(await errorCode(res)).toBe('forbidden')
+    expect((await detail(receipt.id)).status).toBe('open')
+  })
+
+  it('cannot settle twice', async () => {
+    const receipt = await createOk(expense())
+    await settle(receipt.id, cookieA)
+    const res = await settle(receipt.id, cookieA)
+    expect(res.status).toBe(409)
+    expect(await errorCode(res)).toBe('receipt_settled')
+  })
+
+  it('is 404 for an unknown receipt', async () => {
+    expect((await settle('nope', cookieA)).status).toBe(404)
+  })
+
+  it('rejects requests from another site', async () => {
+    const receipt = await createOk(expense())
+    const res = await api(`/receipts/${receipt.id}/settle`, {
+      method: 'POST',
+      cookie: cookieA,
+      origin: 'https://evil.example',
+    })
+    expect(res.status).toBe(403)
+    expect((await detail(receipt.id)).status).toBe('open')
+  })
+})
+
+describe('GET /api/receipts?status=settled (pages)', () => {
+  async function seedSettled(count: number) {
+    const statements = []
+    for (let i = 0; i < count; i++) {
+      const id = `r${String(i).padStart(3, '0')}`
+      // Two receipts share each settled time, so the id breaks the tie.
+      const settledAt = new Date(Date.UTC(2026, 10, 1, 0, Math.floor(i / 2))).toISOString()
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO receipts (id, source, store, date, payer, total_cents, a_cents, b_cents,
+             s_cents, owed_cents, status, settled_at, created_by, created_at, updated_at)
+           VALUES (?, 'manual', 'Lidl', '2026-11-01', 'A', 100, 0, 0, 100, 50, 'settled', ?, 'A', ?, ?)`,
+        ).bind(id, settledAt, settledAt, settledAt),
+      )
+    }
+    await env.DB.batch(statements)
+  }
+
+  const page = async (cursor?: string) => {
+    const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
+    const res = await api(`/receipts?status=settled${query}`, { cookie: cookieA })
+    expect(res.status).toBe(200)
+    return res.json<ReceiptPage>()
+  }
+
+  it('returns every settled receipt once, newest settlement first', async () => {
+    const total = SETTLED_PAGE_SIZE * 2 + 5
+    await seedSettled(total)
+    const seen: string[] = []
+    let cursor: string | undefined
+    let pages = 0
+    do {
+      const result = await page(cursor)
+      seen.push(...result.receipts.map((r) => r.id))
+      cursor = result.nextCursor ?? undefined
+      pages++
+    } while (cursor)
+    expect(pages).toBe(3)
+    expect(seen).toHaveLength(total)
+    const expected = Array.from({ length: total }, (_, i) => `r${String(i).padStart(3, '0')}`)
+    expect(seen).toEqual(expected.reverse())
+  })
+
+  it('has no next page when everything fits', async () => {
+    await seedSettled(SETTLED_PAGE_SIZE)
+    const result = await page()
+    expect(result.receipts).toHaveLength(SETTLED_PAGE_SIZE)
+    expect(result.nextCursor).toBeNull()
+  })
+
+  it('rejects a broken cursor', async () => {
+    const res = await api('/receipts?status=settled&cursor=%%%', { cookie: cookieA })
+    expect(res.status).toBe(400)
   })
 })

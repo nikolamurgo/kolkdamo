@@ -244,6 +244,11 @@ export const receipts = sqliteTable(
       .references(() => users.id),
     createdAt: text('created_at').notNull().default(now),
     updatedAt: text('updated_at').notNull().default(now),
+    /** Set when the person who did not create the receipt edits it ("urejeno"). */
+    editedBy: text('edited_by')
+      .$type<UserId>()
+      .references(() => users.id),
+    editedAt: text('edited_at'),
   },
   (t) => [
     check('receipts_source_check', sql`${t.source} IN ('photo', 'manual')`),
