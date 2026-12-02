@@ -68,6 +68,13 @@ describe('home screen (Računi)', () => {
     expect(nbsp(cards[0]!.textContent)).toContain('Bor 21,40 €')
     expect(nbsp(cards[1]!.textContent)).toContain('25. 11. · plačal Bor')
     expect(nbsp(cards[1]!.textContent)).toContain('Ti 19,60 €')
+
+    // Each card starts with the payer's avatar: their initial in their colour.
+    const [anaPaid, borPaid] = cards.map((card) => within(card).getByTestId('payer-avatar'))
+    expect(anaPaid!.textContent).toBe('A')
+    expect(anaPaid!.className).toContain('bg-person-a')
+    expect(borPaid!.textContent).toBe('B')
+    expect(borPaid!.className).toContain('bg-person-b')
   })
 
   it('uses the dative when the user owes', async () => {

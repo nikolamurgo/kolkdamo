@@ -2,16 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Person, ReceiptSummary } from '../../shared/schemas'
 import { useFormat } from '../lib/format'
-import { genderOf, PERSON_CLASSES } from '../lib/people'
-
-/** Two letters of the store, e.g. "Li" for Lidl, "Mü" for Müller. */
-function storeBadge(store: string): string {
-  const letters = [...store.replace(/[^\p{L}\p{N}]/gu, '')]
-  return (letters[0]?.toUpperCase() ?? '?') + (letters[1]?.toLowerCase() ?? '')
-}
+import { genderOf, initialOf, PERSON_CLASSES } from '../lib/people'
 
 /**
- * One receipt: store, date, who paid, the total, and a pill with what the
+ * One receipt: the payer's avatar (their initial in their colour), store, date, who paid, the total, and a pill with what the
  * non-payer owes (coloured as that person), or "Poravnano" once settled.
  * The whole card opens Podrobnosti računa.
  */
@@ -39,9 +33,10 @@ export function ReceiptCard({
     >
       <span
         aria-hidden="true"
-        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-base font-extrabold text-brand"
+        data-testid="payer-avatar"
+        className={`flex size-11 shrink-0 items-center justify-center rounded-full text-base font-bold text-white ${PERSON_CLASSES[receipt.payer].solid}`}
       >
-        {storeBadge(receipt.store)}
+        {initialOf(payer?.name ?? receipt.payer)}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
         <h3 className="m-0 truncate text-base font-semibold">{receipt.store}</h3>
