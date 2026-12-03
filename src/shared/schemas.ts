@@ -110,6 +110,30 @@ export type ReceiptDetail = ReceiptSummary & { items: ReceiptItem[]; archived: b
 /** A page of the Poravnani tab. */
 export type ReceiptPage = { receipts: ReceiptSummary[]; nextCursor: string | null }
 
+/** Poravnaj vse: settle the selected open receipts at once, by their net amount. */
+export const settleUpSchema = z.object({
+  receiptIds: z
+    .array(z.string().min(1).max(64))
+    .min(1)
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length, 'Duplicate receipt'),
+  /** The net the person saw; refused if the receipts changed since. */
+  expectedAmountCents: z.number().int().min(0),
+  expectedTo: z.enum(USER_IDS).nullable(),
+})
+export type SettleUpInput = z.infer<typeof settleUpSchema>
+
+/** A stored settle-up. `from`/`to` are null for a 0 € settlement. */
+export type Settlement = {
+  id: string
+  fromUser: UserId | null
+  toUser: UserId | null
+  amountCents: number
+  confirmedBy: UserId
+  createdAt: string
+  receiptCount: number
+}
+
 export type BalanceInfo = {
   amountCents: number
   direction: BalanceDirection
@@ -126,6 +150,7 @@ export type ApiErrorCode =
   | 'invalid_input'
   | 'invalid_receipt'
   | 'receipt_settled'
+  | 'receipts_changed'
   | 'forbidden'
   | 'invalid_credentials'
   | 'too_many_attempts'
