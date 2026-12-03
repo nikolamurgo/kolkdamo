@@ -6,6 +6,8 @@ import { useSearchParams } from 'react-router'
 import type { BalanceInfo, Person, ReceiptPage, ReceiptSummary } from '../../shared/schemas'
 import { useAuth } from '../auth/context'
 import { EmptyPage } from '../components/EmptyPage'
+import { PageHeader } from '../components/PageHeader'
+import { SegmentPill } from '../components/SegmentPill'
 import { api } from '../lib/api'
 import { initialOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
@@ -35,27 +37,23 @@ export function ReceiptsPage() {
 
   return (
     <>
-      <header className="flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm text-ink-muted">
-            {t('receipts.greeting', { name: user.name })}
+      <PageHeader
+        eyebrow={t('receipts.greeting', { name: user.name })}
+        title={t('receipts.title')}
+        action={
+          <span
+            aria-hidden="true"
+            className={`flex size-10 shrink-0 items-center justify-center rounded-full text-base font-bold text-white ${PERSON_CLASSES[user.id].solid}`}
+          >
+            {initialOf(user.name)}
           </span>
-          <h1 className="m-0 text-[32px] leading-[1.1] font-extrabold tracking-tight">
-            {t('receipts.title')}
-          </h1>
-        </div>
-        <span
-          aria-hidden="true"
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full text-base font-bold text-white ${PERSON_CLASSES[user.id].solid}`}
-        >
-          {initialOf(user.name)}
-        </span>
-      </header>
+        }
+      />
 
       {failed ? (
         <div
           role="alert"
-          className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
+          className="appear flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
         >
           <p className="m-0 text-[15px] text-ink-muted">{t('receipts.loadError')}</p>
           <button
@@ -90,8 +88,13 @@ export function ReceiptsPage() {
           <div
             role="group"
             aria-label={t('receipts.tabsLabel')}
-            className="grid grid-cols-2 gap-1 rounded-[14px] bg-line p-1"
+            className="relative grid grid-cols-2 gap-1 rounded-[14px] bg-line p-1"
           >
+            <SegmentPill
+              count={2}
+              index={tab === 'open' ? 0 : 1}
+              className="bg-card shadow-[0_1px_3px_rgb(0_0_0_/_0.08)]"
+            />
             {(['open', 'settled'] as const).map((name) => (
               <button
                 key={name}
@@ -99,10 +102,8 @@ export function ReceiptsPage() {
                 aria-pressed={tab === name}
                 onClick={() => setParams(name === 'open' ? {} : { tab: name }, { replace: true })}
                 className={[
-                  'flex h-10 items-center justify-center rounded-[11px] text-sm font-semibold',
-                  tab === name
-                    ? 'bg-card text-ink shadow-[0_1px_3px_rgb(0_0_0_/_0.08)]'
-                    : 'text-ink-muted',
+                  'relative flex h-10 items-center justify-center rounded-[11px] text-sm font-semibold transition-colors duration-300',
+                  tab === name ? 'text-ink' : 'text-ink-muted',
                 ].join(' ')}
               >
                 {name === 'open'
@@ -158,7 +159,7 @@ function ReceiptList({
   partner: Person | null
 }) {
   return (
-    <ul aria-label={label} className="m-0 flex list-none flex-col gap-2.5 p-0">
+    <ul aria-label={label} className="appear m-0 flex list-none flex-col gap-2.5 p-0">
       {receipts.map((receipt) => (
         <li key={receipt.id}>
           <ReceiptCard receipt={receipt} me={me} partner={partner} />
@@ -205,7 +206,7 @@ function SettledList({ me, partner }: { me: Person; partner: Person | null }) {
     return first.error ? (
       <div
         role="alert"
-        className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
+        className="appear flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
       >
         <p className="m-0 text-[15px] text-ink-muted">{t('receipts.loadError')}</p>
         <button
@@ -244,7 +245,7 @@ function SettledList({ me, partner }: { me: Person; partner: Person | null }) {
         partner={partner}
       />
       {failed && (
-        <p role="alert" className="m-0 text-center text-sm font-semibold text-due-text">
+        <p role="alert" className="appear m-0 text-center text-sm font-semibold text-due-text">
           {t('receipts.loadError')}
         </p>
       )}
@@ -253,7 +254,7 @@ function SettledList({ me, partner }: { me: Person; partner: Person | null }) {
           type="button"
           disabled={loadingMore}
           onClick={() => loadMore(nextCursor)}
-          className="press h-12 rounded-2xl bg-card text-[15px] font-bold text-brand disabled:opacity-60"
+          className="press h-[50px] rounded-2xl bg-card text-[15px] font-bold text-brand disabled:opacity-50"
         >
           {loadingMore ? t('receipts.loadingMore') : t('receipts.loadMore')}
         </button>

@@ -72,15 +72,15 @@ export function TabBar() {
             onClick={(event) => onTabClick(event, to, index)}
             className={({ isActive }) =>
               [
-                'tab-item relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] no-underline',
+                'tab-item press relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold no-underline',
                 'outline-none focus-visible:ring-2 focus-visible:ring-brand',
-                isActive ? 'font-bold text-brand' : 'font-semibold text-shared',
+                isActive ? 'text-brand' : 'text-shared',
               ].join(' ')
             }
           >
-            {({ isActive }) => (
+            {() => (
               <>
-                <Icon size={22} strokeWidth={isActive ? 2.2 : 2} aria-hidden="true" />
+                <Icon size={22} strokeWidth={2.1} aria-hidden="true" />
                 <span>{t(labelKey)}</span>
               </>
             )}

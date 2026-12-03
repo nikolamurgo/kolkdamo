@@ -42,7 +42,7 @@ export function ConfirmSheet({
             <Drawer.Body className="flex flex-col gap-3">
               <div className="m-0 text-[15px] text-ink-muted">{children}</div>
               {error && (
-                <p role="alert" className="m-0 text-sm font-semibold text-due-text">
+                <p role="alert" className="appear m-0 text-sm font-semibold text-due-text">
                   {error}
                 </p>
               )}
@@ -53,7 +53,7 @@ export function ConfirmSheet({
                 disabled={busy}
                 onClick={onConfirm}
                 className={[
-                  'press h-[54px] w-full rounded-2xl text-[17px] font-bold text-white disabled:opacity-60',
+                  'press h-[54px] w-full rounded-2xl text-[17px] font-bold text-white disabled:opacity-50',
                   danger ? 'bg-due' : 'bg-brand',
                 ].join(' ')}
               >
@@ -63,7 +63,7 @@ export function ConfirmSheet({
                 type="button"
                 disabled={busy}
                 onClick={() => onOpenChange(false)}
-                className="h-[50px] w-full rounded-2xl text-base font-bold text-brand disabled:opacity-60"
+                className="press h-[50px] w-full rounded-2xl text-base font-bold text-brand disabled:opacity-50"
               >
                 {t('detail.cancel')}
               </button>

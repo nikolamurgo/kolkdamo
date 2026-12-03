@@ -58,11 +58,18 @@ describe('Podrobnosti računa', () => {
   it('lists the items when expanded', async () => {
     await open(receipt())
     const toggle = screen.getByRole('button', { name: 'Vsi artikli · 1' })
+    // The list stays in the page so it can open and close smoothly, hidden while closed.
+    const list = document.getElementById(toggle.getAttribute('aria-controls')!)!
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(screen.queryByText('Tedenski nakup', { selector: 'li span' })).toBeNull()
+    expect(list.getAttribute('aria-hidden')).toBe('true')
+    expect(list.hasAttribute('inert')).toBe(true)
     fireEvent.click(toggle)
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText('Tedenski nakup', { selector: 'li span' })).toBeTruthy()
+    expect(list.getAttribute('aria-hidden')).toBe('false')
+    expect(list.hasAttribute('inert')).toBe(false)
+    expect(within(list).getByText('Tedenski nakup', { selector: 'li span' })).toBeTruthy()
+    fireEvent.click(toggle)
+    expect(list.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('lets the payer confirm the money arrived', async () => {

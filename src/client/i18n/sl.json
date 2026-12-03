@@ -195,7 +195,7 @@
   },
   "settle": {
     "title": "Poravnaj vse",
-    "close": "Zapri",
+    "cancel": "Prekliči",
     "listLabel": "Računi za poravnavo",
     "owesYou": "{{name}} dolguje tebi",
     "youOwe": "ti dolguješ {{dative}}",

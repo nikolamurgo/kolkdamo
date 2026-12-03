@@ -134,7 +134,7 @@ export function BalanceCard({
         type="button"
         disabled={!balance || balance.openCount === 0}
         onClick={onSettleUp}
-        className={`press balance-fade flex h-12 items-center justify-center gap-2 rounded-[14px] bg-white text-base font-bold disabled:cursor-not-allowed disabled:opacity-60 ${tone.button}`}
+        className={`press balance-fade flex h-12 items-center justify-center gap-2 rounded-[14px] bg-white text-base font-bold disabled:cursor-not-allowed disabled:opacity-50 ${tone.button}`}
       >
         <ArrowLeftRight size={20} strokeWidth={2.2} aria-hidden="true" />
         <span>{t('balance.settleAll', { count: balance?.openCount ?? 0 })}</span>

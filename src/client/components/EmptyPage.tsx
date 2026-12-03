@@ -11,7 +11,7 @@ export function EmptyPage({
   body: string
 }) {
   return (
-    <EmptyState className="rounded-[20px] bg-card px-6 py-12 text-center">
+    <EmptyState className="appear rounded-[20px] bg-card px-6 py-12 text-center">
       <div className="flex flex-col items-center gap-3">
         <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-tint text-brand">
           <Icon size={28} aria-hidden="true" />

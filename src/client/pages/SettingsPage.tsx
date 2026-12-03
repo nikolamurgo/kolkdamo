@@ -48,7 +48,7 @@ export function SettingsPage() {
           setSigningOut(true)
           void logout()
         }}
-        className="press h-[52px] rounded-2xl bg-card text-base font-bold text-[#be123c] outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
+        className="press h-[50px] rounded-2xl bg-card text-base font-bold text-due-text outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
       >
         {t('settings.signOut')}
       </button>

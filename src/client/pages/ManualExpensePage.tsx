@@ -12,7 +12,9 @@ import { useFormat } from '../lib/format'
 import { dativeOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
+import { navigateWithDirection } from '../navigation'
 import { DateField } from '../receipts/DateField'
+import { SegmentPill } from '../components/SegmentPill'
 
 const SHARED_CLASS = 'bg-shared'
 
@@ -134,7 +136,7 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
         back()
       } else {
         await api('/receipts', { method: 'POST', body })
-        void navigate('/', { replace: true })
+        navigateWithDirection(navigate, '/', 'back', { replace: true })
       }
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 'internal'
@@ -236,7 +238,7 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
                     aria-pressed={store === name}
                     onClick={() => setStore(name)}
                     className={[
-                      'press flex h-8 items-center rounded-full px-3 text-[13px] font-bold',
+                      'press flex h-8 max-w-full items-center truncate rounded-full px-3 text-[13px] font-bold transition-colors duration-200',
                       store === name ? 'bg-brand text-white' : 'bg-page text-shared',
                     ].join(' ')}
                   >
@@ -270,37 +272,40 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
         </Card>
 
         <Card gap="gap-3.5">
-          <Choice legend={t('manual.payer')} columns={people.length}>
+          <Choice
+            legend={t('manual.payer')}
+            columns={people.length}
+            selected={people.findIndex((p) => p.id === payer)}
+            selectedClass={PERSON_CLASSES[payer].solid}
+          >
             {people.map((person) => (
               <ChoiceOption
                 key={person.id}
                 name="payer"
                 checked={payer === person.id}
                 onChange={() => setPayer(person.id)}
-                selectedClass={PERSON_CLASSES[person.id].solid}
               >
                 {person.name}
               </ChoiceOption>
             ))}
           </Choice>
-          <Choice legend={t('manual.owner')} columns={people.length + 1}>
+          <Choice
+            legend={t('manual.owner')}
+            columns={people.length + 1}
+            selected={owner === 'S' ? people.length : people.findIndex((p) => p.id === owner)}
+            selectedClass={owner === 'S' ? SHARED_CLASS : PERSON_CLASSES[owner].solid}
+          >
             {people.map((person) => (
               <ChoiceOption
                 key={person.id}
                 name="owner"
                 checked={owner === person.id}
                 onChange={() => setOwner(person.id)}
-                selectedClass={PERSON_CLASSES[person.id].solid}
               >
                 {person.name}
               </ChoiceOption>
             ))}
-            <ChoiceOption
-              name="owner"
-              checked={owner === 'S'}
-              onChange={() => setOwner('S')}
-              selectedClass={SHARED_CLASS}
-            >
+            <ChoiceOption name="owner" checked={owner === 'S'} onChange={() => setOwner('S')}>
               {t('manual.shared')}
             </ChoiceOption>
           </Choice>
@@ -316,7 +321,7 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
         <button
           type="button"
           disabled
-          className="flex min-h-16 items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed border-[#d4d4d8] bg-card text-[15px] font-bold text-shared disabled:cursor-not-allowed disabled:opacity-70"
+          className="flex min-h-16 items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed border-[#d4d4d8] bg-card text-[15px] font-bold text-shared disabled:cursor-not-allowed"
         >
           <Image size={22} className="text-brand" aria-hidden="true" />
           {t('manual.photo')}
@@ -328,14 +333,17 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
         <div className="px-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] backdrop-blur">
           <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2">
             {saveError && (
-              <p role="alert" className="m-0 text-center text-sm font-semibold text-due-text">
+              <p
+                role="alert"
+                className="appear m-0 text-center text-sm font-semibold text-due-text"
+              >
                 {saveError}
               </p>
             )}
             <button
               type="submit"
               disabled={saving}
-              className="press h-[54px] w-full rounded-2xl bg-brand text-[17px] font-bold text-white disabled:opacity-60"
+              className="press h-[54px] w-full rounded-2xl bg-brand text-[17px] font-bold text-white disabled:opacity-50"
             >
               {saving ? t('manual.saving') : editing ? t('manual.saveChanges') : t('manual.save')}
             </button>
@@ -377,7 +385,7 @@ function Card({ children, gap = 'gap-2' }: { children: ReactNode; gap?: string }
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="m-0 text-sm font-semibold text-due-text">
+    <p id={id} className="appear m-0 text-sm font-semibold text-due-text">
       {children}
     </p>
   )
@@ -386,19 +394,25 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
 function Choice({
   legend,
   columns,
+  selected,
+  selectedClass,
   children,
 }: {
   legend: string
   columns: number
+  /** Index of the checked option, for the sliding pill. */
+  selected: number
+  selectedClass: string
   children: ReactNode
 }) {
   return (
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
       <legend className="mb-2 p-0 text-sm font-bold text-shared">{legend}</legend>
       <div
-        className="grid gap-1 rounded-[14px] bg-page p-1"
+        className="relative grid gap-1 rounded-[14px] bg-page p-1"
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
+        <SegmentPill count={columns} index={selected} className={selectedClass} />
         {children}
       </div>
     </fieldset>
@@ -410,20 +424,19 @@ function ChoiceOption({
   name,
   checked,
   onChange,
-  selectedClass,
   children,
 }: {
   name: string
   checked: boolean
   onChange: () => void
-  selectedClass: string
   children: ReactNode
 }) {
   return (
     <label
+      data-checked={checked || undefined}
       className={[
-        'relative flex h-11 cursor-pointer items-center justify-center truncate rounded-[11px] px-2 text-[15px] font-bold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink',
-        checked ? `${selectedClass} text-white` : 'text-ink-muted',
+        'relative flex h-11 cursor-pointer items-center justify-center truncate rounded-[11px] px-2 text-[15px] font-bold transition-colors duration-300 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink',
+        checked ? 'text-white' : 'text-ink-muted',
       ].join(' ')}
     >
       <input

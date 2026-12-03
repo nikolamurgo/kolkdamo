@@ -2,6 +2,7 @@ import { Chip, Drawer } from '@heroui/react'
 import { Camera, Image, PencilLine, Plus, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { navigateWithDirection } from '../navigation'
 
 type Option = {
   icon: LucideIcon
@@ -59,7 +60,7 @@ export function AddSheet() {
                       onClick={() => {
                         if (!to) return
                         close()
-                        void navigate(to)
+                        navigateWithDirection(navigate, to, 'forward')
                       }}
                       className="press flex w-full items-center gap-3.5 rounded-[18px] bg-page p-3.5 text-left text-ink disabled:cursor-not-allowed"
                     >
@@ -87,7 +88,7 @@ export function AddSheet() {
                   <button
                     type="button"
                     onClick={close}
-                    className="h-[50px] w-full rounded-2xl text-base font-bold text-brand"
+                    className="press h-[50px] w-full rounded-2xl text-base font-bold text-brand"
                   >
                     {t('add.cancel')}
                   </button>
