@@ -8,7 +8,16 @@ import { getDb, schema } from '../src/worker/db'
 const run = (sql: string) => env.DB.prepare(sql).run()
 
 async function createUser(id: 'A' | 'B', email: string, password: string, name = 'Test') {
-  await run(createUserSql({ id, name, email, passwordHash: await hashPassword(password, 1_000) }))
+  await run(
+    createUserSql({
+      id,
+      name,
+      email,
+      passwordHash: await hashPassword(password, 1_000),
+      gender: 'f',
+      nameDative: name,
+    }),
+  )
 }
 
 describe('migrations', () => {
@@ -19,13 +28,24 @@ describe('migrations', () => {
     expect(results.map((r) => r.name)).toEqual([
       'auth_challenges',
       'd1_migrations',
+      'list_items',
+      'lists',
       'login_attempts',
       'passkeys',
+      'receipt_items',
+      'receipts',
       'sessions',
+      'settlements',
+      'uploads',
       'users',
     ])
     const applied = await env.DB.prepare('SELECT name FROM d1_migrations').all<{ name: string }>()
-    expect(applied.results.map((r) => r.name)).toEqual(['0000_auth.sql'])
+    expect(applied.results.map((r) => r.name)).toEqual([
+      '0000_auth.sql',
+      '0001_money.sql',
+      '0002_user_grammar.sql',
+      '0003_receipt_edits.sql',
+    ])
   })
 
   it('match the Drizzle schema', async () => {
@@ -36,6 +56,12 @@ describe('migrations', () => {
     await expect(db.select().from(schema.passkeys)).resolves.toEqual([])
     await expect(db.select().from(schema.authChallenges)).resolves.toEqual([])
     await expect(db.select().from(schema.loginAttempts)).resolves.toEqual([])
+    await expect(db.select().from(schema.receipts)).resolves.toEqual([])
+    await expect(db.select().from(schema.receiptItems)).resolves.toEqual([])
+    await expect(db.select().from(schema.settlements)).resolves.toEqual([])
+    await expect(db.select().from(schema.uploads)).resolves.toEqual([])
+    await expect(db.select().from(schema.lists)).resolves.toEqual([])
+    await expect(db.select().from(schema.listItems)).resolves.toEqual([])
   })
 })
 

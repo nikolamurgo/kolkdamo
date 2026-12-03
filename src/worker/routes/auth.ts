@@ -9,6 +9,7 @@ import {
 import { loginSchema, type AuthUser } from '../../shared/schemas'
 import { users } from '../db/schema'
 import { apiError, type AppEnv } from '../http'
+import { sessionInfo } from '../auth/people'
 import { clearFailedLogins, isLoginBlocked, recordFailedLogin } from '../auth/rate-limit'
 import {
   clearSessionCookie,
@@ -53,10 +54,15 @@ auth.post('/login', async (c) => {
   await deleteExpiredSessions(db)
   const token = await createSession(db, user.id, c.req.header('User-Agent') ?? null)
   setSessionCookie(c, token)
-  const body: { user: AuthUser } = {
-    user: { id: user.id, name: user.name, email: user.email, locale: user.locale },
+  const authUser: AuthUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    locale: user.locale,
+    gender: user.gender,
+    nameDative: user.nameDative,
   }
-  return c.json(body)
+  return c.json(await sessionInfo(db, authUser))
 })
 
 auth.post('/logout', async (c) => {
@@ -66,4 +72,4 @@ auth.post('/logout', async (c) => {
   return c.body(null, 204)
 })
 
-auth.get('/me', (c) => c.json({ user: c.var.user }))
+auth.get('/me', async (c) => c.json(await sessionInfo(c.var.db, c.var.user)))

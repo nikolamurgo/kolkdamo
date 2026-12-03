@@ -23,6 +23,7 @@
   --color-due: #dc2626;
   --color-due-tint: #fee2e2;
   --color-due-text: #b91c1c;
+  --color-due-dark: #991b1b;
 
   --color-page: #f4f4f5;
   --color-card: #ffffff;
@@ -117,12 +118,28 @@ body {
   --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
 }
 
-/* Press feedback: things shrink a little under the finger. */
+/* Press feedback, the same for every tappable control: it settles in a little and dims.
+   A small scale keeps wide cards and buttons from visibly shrinking at their edges. */
 @utility press {
-  transition: transform 160ms var(--ease-ios);
-  &:active,
-  &[data-pressed] {
-    transform: scale(0.92);
+  transition:
+    transform 160ms var(--ease-ios),
+    opacity 160ms var(--ease-ios);
+  &:active:not(:disabled),
+  &[data-pressed]:not([data-disabled]) {
+    transform: scale(0.97);
+    opacity: 0.8;
+  }
+}
+
+/* Content that arrives after loading (lists, cards, messages) fades in instead of popping. */
+@utility appear {
+  animation: kd-appear 280ms var(--ease-ios) both;
+}
+
+@keyframes kd-appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 
@@ -135,14 +152,51 @@ body {
 .tab-item {
   transition:
     color 260ms var(--ease-ios),
-    transform 160ms var(--ease-ios);
-  &:active {
-    transform: scale(0.9);
-  }
+    transform 160ms var(--ease-ios),
+    opacity 160ms var(--ease-ios);
 }
 
-/* Page transitions (View Transitions API, iOS 18+). The tab bar stays live and still
-   during a page change, so the pill animation stays visible. */
+/* A segmented control's selected pill slides between options, like the tab bar's. */
+.segment-pill {
+  transition:
+    transform 320ms var(--ease-spring),
+    background-color 260ms var(--ease-ios);
+}
+
+/* Page transitions (View Transitions API, iOS 18+). Every screen change slides the same way:
+   forward (a tab to the right, opening a receipt or a form) comes in from the right, back
+   from the left. The direction is set on <html data-nav> just before navigating. Without
+   it (signing in, a redirect) the screens cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+html[data-nav='forward']::view-transition-new(.page) {
+  animation: kd-page-in-right 380ms var(--ease-ios) both;
+}
+html[data-nav='forward']::view-transition-old(.page) {
+  animation: kd-page-out-left 300ms var(--ease-ios) both;
+}
+html[data-nav='back']::view-transition-new(.page) {
+  animation: kd-page-in-left 380ms var(--ease-ios) both;
+}
+html[data-nav='back']::view-transition-old(.page) {
+  animation: kd-page-out-right 300ms var(--ease-ios) both;
+}
+
+/* A history step back runs its own transition (goBack in navigation.ts): the screen is
+   named for it here, and slides with the same .page animations. */
+html[data-vt='manual'] [data-screen] {
+  view-transition-name: screen;
+  view-transition-class: page;
+}
+html[data-vt='manual']::view-transition-group(screen) {
+  animation: none;
+}
+
+/* The tab bar stays live and still while switching tabs, so the pill animation stays
+   visible. Opening a full-screen page slides it away; coming back slides it in. */
 .tabbar {
   view-transition-name: tabbar;
 }
@@ -153,22 +207,12 @@ body {
 ::view-transition-old(tabbar) {
   display: none;
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
+::view-transition-old(tabbar):only-child {
+  display: block;
+  animation: kd-tabbar-out 240ms var(--ease-ios) both;
 }
-
-::view-transition-new(.page-in-forward) {
-  animation: kd-page-in-right 380ms var(--ease-ios) both;
-}
-::view-transition-old(.page-out-forward) {
-  animation: kd-page-out-left 300ms var(--ease-ios) both;
-}
-::view-transition-new(.page-in-back) {
-  animation: kd-page-in-left 380ms var(--ease-ios) both;
-}
-::view-transition-old(.page-out-back) {
-  animation: kd-page-out-right 300ms var(--ease-ios) both;
+::view-transition-new(tabbar):only-child {
+  animation: kd-tabbar-in 380ms var(--ease-ios) both;
 }
 
 @keyframes kd-page-in-right {
@@ -195,12 +239,61 @@ body {
     transform: translateX(28px);
   }
 }
+@keyframes kd-tabbar-out {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes kd-tabbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* Balance card: when the direction flips while the screen is open, the colour fades,
+   the arrow turns round and the verb and amount slide in. Not on the first load. */
+.balance-animated {
+  transition:
+    background-color 600ms var(--ease-ios),
+    box-shadow 600ms var(--ease-ios);
+  /* Keeps the press feedback of the button inside, which this would otherwise replace. */
+  & .balance-fade {
+    transition:
+      color 600ms var(--ease-ios),
+      transform 160ms var(--ease-ios),
+      opacity 160ms var(--ease-ios);
+  }
+  /* Tailwind's rotate-* sets the `rotate` property, not `transform`. */
+  & .balance-arrow {
+    transition: rotate 600ms var(--ease-spring);
+  }
+  & .balance-swap {
+    animation: kd-balance-swap 420ms var(--ease-ios) both;
+  }
+}
+
+@keyframes kd-balance-swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tab-indicator,
   .tab-item,
-  .press {
+  .segment-pill,
+  .press,
+  .balance-animated,
+  .balance-animated .balance-fade,
+  .balance-animated .balance-arrow {
     transition: none;
+  }
+  .balance-animated .balance-swap,
+  .appear {
+    animation: none;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),

@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import { apiError, type AppEnv } from './http'
 import { requireAuth, sameOrigin, withDb } from './middleware'
 import { auth } from './routes/auth'
+import { balanceApi, receiptsApi, storesApi } from './routes/receipts'
+import { settlementsApi } from './routes/settlements'
 
 export type { AppEnv }
 
@@ -11,6 +13,10 @@ app.use(sameOrigin, withDb, requireAuth)
 
 app.get('/health', (c) => c.json({ ok: true, env: c.env.APP_ENV, time: new Date().toISOString() }))
 app.route('/auth', auth)
+app.route('/receipts', receiptsApi)
+app.route('/balance', balanceApi)
+app.route('/stores', storesApi)
+app.route('/settlements', settlementsApi)
 
 app.notFound((c) => apiError(c, 404, 'not_found'))
 
