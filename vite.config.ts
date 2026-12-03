@@ -10,7 +10,9 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    cloudflare(),
+    // The rooms Worker (live sync) runs next to the app in `npm run dev`. It is built
+    // here too, but deployed on its own (see wrangler.rooms.jsonc).
+    cloudflare({ auxiliaryWorkers: [{ configPath: './wrangler.rooms.jsonc' }] }),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

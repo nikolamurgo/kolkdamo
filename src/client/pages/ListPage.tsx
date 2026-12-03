@@ -10,21 +10,28 @@ import { Message } from '../components/Message'
 import { api, ApiError } from '../lib/api'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
+import { useLive, useLiveEvents } from '../live/context'
 import { AddItemBar } from '../lists/AddItemBar'
 import { DuePill } from '../lists/DuePill'
 import { ItemRow } from '../lists/ItemRow'
 import { ItemSheet, type ItemChanges } from '../lists/ItemSheet'
 import { ListFormSheet } from '../lists/ListFormSheet'
+import { LivePill } from '../lists/LivePill'
 import { navigateWithDirection } from '../navigation'
 import { ConfirmSheet } from '../receipts/ConfirmSheet'
 
 type Sheet = 'edit' | 'delete' | null
+
+/** A change shown before the server confirmed it; `ticket` orders the changes of one item. */
+type Pending = { itemId: string; ticket: number; change: (items: ListItem[]) => ListItem[] }
 
 let nextTempId = 1
 
 /**
  * Seznam: tick items, add, edit and delete them. Every change shows at once and is
  * then saved; if saving fails, the list is loaded again and the error is shown.
+ * Changes from the other phone arrive live and are shown under this phone's own
+ * unsaved ones, so a reload never undoes a tap that is still being saved.
  */
 export function ListPage() {
   const { t } = useTranslation()
@@ -34,13 +41,23 @@ export function ListPage() {
   const path = `/lists/${encodeURIComponent(id)}`
   const detail = useApiData<{ list: ListDetail }>(path)
   const back = useBack('/lists')
+  const live = useLive()
+  useLiveEvents((event) => {
+    if (event.type === 'resync' || event.listId === id) detail.reload()
+  })
 
-  // The list as shown: the server's, with this phone's unsaved changes on top.
-  const [list, setList] = useState<ListDetail>()
+  // The server's list (with answers to this phone's saves applied as they come)…
+  const [server, setServer] = useState<ListDetail>()
   const [synced, setSynced] = useState(detail.data)
   if (detail.data !== synced) {
     setSynced(detail.data)
-    if (detail.data) setList(detail.data.list)
+    if (detail.data) setServer(detail.data.list)
+  }
+  // …and this phone's changes that are still being saved, shown on top of it.
+  const [pending, setPending] = useState<Pending[]>([])
+  const list = server && {
+    ...server,
+    items: sortListItems(pending.reduce((items, p) => p.change(items), server.items)),
   }
 
   const [error, setError] = useState<string | null>(null)
@@ -53,8 +70,10 @@ export function ListPage() {
   const latest = useRef(new Map<string, number>())
 
   if (!user) return null
-  const notFound = detail.error?.status === 404 && !list
-  const readOnly = list?.status !== 'active'
+  // Also when the list was on screen: the other person may have deleted it.
+  const notFound = detail.error?.status === 404
+  const readOnly = list?.status !== 'active' || notFound
+  const together = !!partner && !!live.presence[id]?.includes(partner.id)
 
   const messageFor = (caught: unknown) => {
     const code = caught instanceof ApiError ? caught.code : 'internal'
@@ -62,25 +81,36 @@ export function ListPage() {
     return t(`lists.errors.${known ? code : 'internal'}`)
   }
 
-  const setItems = (change: (items: ListItem[]) => ListItem[]) =>
-    setList((current) => current && { ...current, items: sortListItems(change(current.items)) })
-
-  /** Shows `optimistic` now, then saves; the server's version replaces it when it answers. */
+  /**
+   * Shows `optimistic` now, then saves. The answer replaces the item in the server's
+   * list (an empty answer, from a delete, removes it) unless a newer tap came meanwhile.
+   */
   const save = (
     itemId: string,
     optimistic: (items: ListItem[]) => ListItem[],
     request: () => Promise<{ item: ListItem } | undefined>,
   ) => {
     setError(null)
-    setItems(optimistic)
     const ticket = (latest.current.get(itemId) ?? 0) + 1
     latest.current.set(itemId, ticket)
+    setPending((current) => [...current, { itemId, ticket, change: optimistic }])
     request().then(
       (answer) => {
-        if (latest.current.get(itemId) !== ticket || !answer) return
-        setItems((items) => items.map((i) => (i.id === itemId ? answer.item : i)))
+        setPending((current) => current.filter((p) => p.itemId !== itemId || p.ticket > ticket))
+        if (latest.current.get(itemId) !== ticket) return
+        setServer((current) => {
+          if (!current) return current
+          // Deleted on the other phone while this save was on its way: it stays gone.
+          const known = current.items.some((i) => i.id === itemId)
+          if (answer && !known && !itemId.startsWith('new-')) return current
+          // A new item gets its real id; drop a copy a reload may already have brought.
+          const savedId = answer?.item.id ?? itemId
+          const others = current.items.filter((i) => i.id !== savedId && i.id !== itemId)
+          return { ...current, items: answer ? [...others, answer.item] : others }
+        })
       },
       (caught: unknown) => {
+        setPending((current) => current.filter((p) => p.itemId !== itemId))
         setError(messageFor(caught))
         detail.reload()
       },
@@ -247,11 +277,12 @@ export function ListPage() {
               <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-tight text-balance break-words">
                 {list.title}
               </h1>
-              {list.dueDate && (
-                <div className="flex">
-                  <DuePill dueDate={list.dueDate} withDate />
-                </div>
-              )}
+              <div aria-live="polite" className="flex flex-wrap items-center gap-2 empty:hidden">
+                {list.dueDate && <DuePill dueDate={list.dueDate} withDate />}
+                {!readOnly && (
+                  <LivePill status={live.status} together={together} me={user} partner={partner} />
+                )}
+              </div>
             </div>
 
             {readOnly && error && (
@@ -314,7 +345,7 @@ export function ListPage() {
             onOpenChange={(open) => setSheet(open ? 'edit' : null)}
             list={list}
             onSaved={(saved) => {
-              setList(
+              setServer(
                 (current) => current && { ...current, title: saved.title, dueDate: saved.dueDate },
               )
               setSheet(null)

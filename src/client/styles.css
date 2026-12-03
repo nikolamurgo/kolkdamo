@@ -24,6 +24,8 @@
   --color-due-tint: #fee2e2;
   --color-due-text: #b91c1c;
   --color-due-dark: #991b1b;
+  /* Someone is in the list right now (the dot in "Oba v živo"). */
+  --color-live: #16a34a;
 
   --color-page: #f4f4f5;
   --color-card: #ffffff;

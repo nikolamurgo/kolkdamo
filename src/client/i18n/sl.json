@@ -111,6 +111,11 @@
     "toLists": "Na sezname",
     "loadOneError": "Seznama ni bilo mogoče naložiti.",
     "doneNote": "Seznam je zaključen.",
+    "live": {
+      "both": "Oba v živo",
+      "partnerHere": "{{name}} je zdaj v seznamu",
+      "connecting": "Povezujem …"
+    },
     "errors": {
       "title": "Vpiši ime seznama.",
       "itemName": "Vpiši ime artikla.",

@@ -1,4 +1,6 @@
+import { CLIENT_ID_HEADER } from '../../shared/live'
 import type { ApiErrorCode } from '../../shared/schemas'
+import { CLIENT_ID } from './clientId'
 
 /** An API error, or `network` when the request never got an answer. */
 export class ApiError extends Error {
@@ -28,7 +30,11 @@ export async function api<T>(
     res = await fetch(`/api${path}`, {
       method: init.method ?? 'GET',
       credentials: 'same-origin',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      // The client id lets the live connection skip the news about this phone's own changes.
+      headers:
+        init.body === undefined
+          ? { [CLIENT_ID_HEADER]: CLIENT_ID }
+          : { [CLIENT_ID_HEADER]: CLIENT_ID, 'Content-Type': 'application/json' },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     })
   } catch {

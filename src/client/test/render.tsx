@@ -43,7 +43,11 @@ function partnerOf(user: AuthUser): Person {
 
 type FakeResponse = { status: number; body?: unknown }
 /** Return undefined to fall through to the default answers. */
-type Handler = (req: { path: string; method: string; body: unknown }) => FakeResponse | undefined
+type Handler = (req: {
+  path: string
+  method: string
+  body: unknown
+}) => FakeResponse | undefined | Promise<FakeResponse | undefined>
 
 /**
  * Replaces fetch with a fake API. By default the user is signed in; pass
@@ -197,7 +201,7 @@ export function mockApi(
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     }
     calls.push(req)
-    const res = options.handler?.(req) ?? fallback(req)
+    const res = (await options.handler?.(req)) ?? fallback(req)
     return new Response(res.body === undefined ? null : JSON.stringify(res.body), {
       status: res.status,
       headers: { 'Content-Type': 'application/json' },
