@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ReceiptSummary } from '../shared/schemas'
-import { fakeReceipt, mockApi, renderApp, TEST_PARTNER, TEST_USER } from './test/render'
+import { fakeList, fakeReceipt, mockApi, renderApp, TEST_PARTNER, TEST_USER } from './test/render'
 
 // Edge cases across screens: double taps, slow and failed requests, odd input, big numbers.
 // The signed-in test user is A ("Ana", f); the partner is B ("Bor", m).
@@ -125,6 +125,40 @@ describe('double taps send one request', () => {
     release()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(posts(calls, '/api/settlements')).toHaveLength(1)
+  })
+})
+
+describe('double taps on lists', () => {
+  it('create one list with Ustvari seznam', async () => {
+    const { calls } = mockApi()
+    const { release } = holdRequests((path, method) => path === '/api/lists' && method === 'POST')
+    renderApp('/lists')
+    fireEvent.click(await screen.findByRole('button', { name: 'Nov seznam' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Ime seznama'), { target: { value: 'Lidl' } })
+    const create = within(dialog).getByRole('button', { name: 'Ustvari seznam' })
+    fireEvent.click(create)
+    fireEvent.click(create)
+    expect(within(dialog).getByRole('button', { name: 'Shranjujem …' })).toHaveProperty(
+      'disabled',
+      true,
+    )
+    release()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lidl' })).toBeTruthy()
+    expect(posts(calls, '/api/lists')).toHaveLength(1)
+  })
+
+  it('add one item with the add button', async () => {
+    const list = fakeList({ title: 'Lidl' })
+    const { calls } = mockApi({ lists: [list] })
+    renderApp(`/lists/${list.id}`)
+    fireEvent.change(await screen.findByLabelText('Nov artikel'), { target: { value: 'Kruh' } })
+    const add = screen.getByRole('button', { name: 'Dodaj na seznam' })
+    fireEvent.click(add)
+    fireEvent.click(add)
+    fireEvent.submit(add.closest('form')!)
+    await waitFor(() => expect(posts(calls, `/api/lists/${list.id}/items`)).toHaveLength(1))
+    expect(screen.getAllByTestId('list-item')).toHaveLength(1)
   })
 })
 

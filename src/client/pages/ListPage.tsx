@@ -1,0 +1,347 @@
+import { Chip, Skeleton } from '@heroui/react'
+import { ChevronLeft, PencilLine } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate, useParams } from 'react-router'
+import { sortListItems } from '../../shared/lists'
+import type { ListDetail, ListItem } from '../../shared/schemas'
+import { useAuth } from '../auth/context'
+import { Message } from '../components/Message'
+import { api, ApiError } from '../lib/api'
+import { useApiData } from '../lib/useApiData'
+import { useBack } from '../lib/useBack'
+import { AddItemBar } from '../lists/AddItemBar'
+import { DuePill } from '../lists/DuePill'
+import { ItemRow } from '../lists/ItemRow'
+import { ItemSheet, type ItemChanges } from '../lists/ItemSheet'
+import { ListFormSheet } from '../lists/ListFormSheet'
+import { navigateWithDirection } from '../navigation'
+import { ConfirmSheet } from '../receipts/ConfirmSheet'
+
+type Sheet = 'edit' | 'delete' | null
+
+let nextTempId = 1
+
+/**
+ * Seznam: tick items, add, edit and delete them. Every change shows at once and is
+ * then saved; if saving fails, the list is loaded again and the error is shown.
+ */
+export function ListPage() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { id = '' } = useParams()
+  const { user, partner } = useAuth()
+  const path = `/lists/${encodeURIComponent(id)}`
+  const detail = useApiData<{ list: ListDetail }>(path)
+  const back = useBack('/lists')
+
+  // The list as shown: the server's, with this phone's unsaved changes on top.
+  const [list, setList] = useState<ListDetail>()
+  const [synced, setSynced] = useState(detail.data)
+  if (detail.data !== synced) {
+    setSynced(detail.data)
+    if (detail.data) setList(detail.data.list)
+  }
+
+  const [error, setError] = useState<string | null>(null)
+  const [swipeOpenId, setSwipeOpenId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<ListItem | null>(null)
+  const [sheet, setSheet] = useState<Sheet>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  // The latest request per item: an older answer that arrives late doesn't undo a newer tap.
+  const latest = useRef(new Map<string, number>())
+
+  if (!user) return null
+  const notFound = detail.error?.status === 404 && !list
+  const readOnly = list?.status !== 'active'
+
+  const messageFor = (caught: unknown) => {
+    const code = caught instanceof ApiError ? caught.code : 'internal'
+    const known = ['list_done', 'forbidden', 'not_found', 'network'].includes(code)
+    return t(`lists.errors.${known ? code : 'internal'}`)
+  }
+
+  const setItems = (change: (items: ListItem[]) => ListItem[]) =>
+    setList((current) => current && { ...current, items: sortListItems(change(current.items)) })
+
+  /** Shows `optimistic` now, then saves; the server's version replaces it when it answers. */
+  const save = (
+    itemId: string,
+    optimistic: (items: ListItem[]) => ListItem[],
+    request: () => Promise<{ item: ListItem } | undefined>,
+  ) => {
+    setError(null)
+    setItems(optimistic)
+    const ticket = (latest.current.get(itemId) ?? 0) + 1
+    latest.current.set(itemId, ticket)
+    request().then(
+      (answer) => {
+        if (latest.current.get(itemId) !== ticket || !answer) return
+        setItems((items) => items.map((i) => (i.id === itemId ? answer.item : i)))
+      },
+      (caught: unknown) => {
+        setError(messageFor(caught))
+        detail.reload()
+      },
+    )
+  }
+
+  const itemPath = (itemId: string) => `${path}/items/${encodeURIComponent(itemId)}`
+
+  const toggle = (item: ListItem) => {
+    const checked = item.checkedAt === null
+    save(
+      item.id,
+      (items) =>
+        items.map((i) =>
+          i.id === item.id
+            ? {
+                ...i,
+                checkedAt: checked ? new Date().toISOString() : null,
+                checkedBy: checked ? user.id : null,
+              }
+            : i,
+        ),
+      () => api(itemPath(item.id), { method: 'PATCH', body: { checked } }),
+    )
+  }
+
+  const add = (changes: ItemChanges) => {
+    const tempId = `new-${nextTempId++}`
+    const position = Math.max(-1, ...(list?.items.map((i) => i.position) ?? [])) + 1
+    const temp: ListItem = {
+      id: tempId,
+      ...changes,
+      addedBy: user.id,
+      checkedBy: null,
+      checkedAt: null,
+      position,
+      createdAt: new Date().toISOString(),
+    }
+    save(
+      tempId,
+      (items) => [...items, temp],
+      () => api(`${path}/items`, { method: 'POST', body: changes }),
+    )
+  }
+
+  const edit = (item: ListItem, changes: ItemChanges) => {
+    setEditing(null)
+    save(
+      item.id,
+      (items) => items.map((i) => (i.id === item.id ? { ...i, ...changes } : i)),
+      () => api(itemPath(item.id), { method: 'PATCH', body: changes }),
+    )
+  }
+
+  const remove = (item: ListItem) => {
+    setEditing(null)
+    setSwipeOpenId(null)
+    save(
+      item.id,
+      (items) => items.filter((i) => i.id !== item.id),
+      () => api(itemPath(item.id), { method: 'DELETE' }),
+    )
+  }
+
+  const deleteList = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await api(path, { method: 'DELETE' })
+      setSheet(null)
+      navigateWithDirection(navigate, '/lists', 'back', { replace: true })
+    } catch (caught) {
+      setDeleteError(messageFor(caught))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const toBuy = list?.items.filter((i) => i.checkedAt === null) ?? []
+  const inBasket = list?.items.filter((i) => i.checkedAt !== null) ?? []
+  // Items not saved yet can't be ticked or edited until the server has them.
+  const row = (item: ListItem) => (
+    <ItemRow
+      key={`${item.id}-${item.checkedAt === null}`}
+      item={item}
+      me={user}
+      partner={partner}
+      readOnly={readOnly || item.id.startsWith('new-')}
+      swipeOpen={swipeOpenId === item.id}
+      onSwipeOpenChange={(open) => setSwipeOpenId(open ? item.id : null)}
+      onToggle={() => toggle(item)}
+      onEdit={() => setEditing(item)}
+      onDelete={() => remove(item)}
+    />
+  )
+
+  return (
+    <div className="min-h-dvh bg-page">
+      <div
+        className={`pt-safe px-safe mx-auto flex w-full max-w-[480px] flex-col gap-3.5 ${readOnly ? 'pb-[calc(env(safe-area-inset-bottom,0px)+24px)]' : 'pb-[calc(env(safe-area-inset-bottom,0px)+96px)]'}`}
+      >
+        <header className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-label={t('lists.back')}
+            onClick={back}
+            className="press flex size-11 items-center justify-center rounded-full bg-card text-ink"
+          >
+            <ChevronLeft size={22} aria-hidden="true" />
+          </button>
+          {list && !readOnly && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label={t('lists.edit')}
+                onClick={() => setSheet('edit')}
+                className="press flex size-11 items-center justify-center rounded-full bg-card text-ink"
+              >
+                <PencilLine size={20} aria-hidden="true" />
+              </button>
+              {/* Finishing a list comes in a later step. */}
+              <button
+                type="button"
+                disabled
+                className="flex h-11 cursor-not-allowed items-center gap-2 rounded-full bg-card pr-2 pl-4 text-[15px] font-bold text-brand"
+              >
+                {t('lists.finish')}
+                <Chip size="sm" variant="soft">
+                  {t('lists.soon')}
+                </Chip>
+              </button>
+            </div>
+          )}
+        </header>
+
+        {notFound ? (
+          <Message title={t('lists.notFoundTitle')} body={t('lists.notFoundBody')}>
+            <button
+              type="button"
+              onClick={() => navigateWithDirection(navigate, '/lists', 'back', { replace: true })}
+              className="press h-11 rounded-2xl bg-brand px-5 text-[15px] font-bold text-white"
+            >
+              {t('lists.toLists')}
+            </button>
+          </Message>
+        ) : detail.error && !list ? (
+          <Message body={t('lists.loadOneError')}>
+            <button
+              type="button"
+              onClick={detail.reload}
+              className="press h-11 rounded-2xl bg-brand px-5 text-[15px] font-bold text-white"
+            >
+              {t('receipts.retry')}
+            </button>
+          </Message>
+        ) : !list ? (
+          <div aria-busy="true" className="flex flex-col gap-3.5">
+            <Skeleton className="h-9 w-48 rounded-lg" />
+            <Skeleton className="h-[230px] rounded-[20px]" />
+          </div>
+        ) : (
+          <div className="appear flex flex-col gap-3.5">
+            <div className="flex flex-col gap-2">
+              <h1 className="m-0 text-[30px] leading-[1.1] font-extrabold tracking-tight text-balance break-words">
+                {list.title}
+              </h1>
+              {list.dueDate && (
+                <div className="flex">
+                  <DuePill dueDate={list.dueDate} withDate />
+                </div>
+              )}
+            </div>
+
+            {readOnly && error && (
+              <p role="alert" className="appear m-0 text-sm font-semibold text-due-text">
+                {error}
+              </p>
+            )}
+            {readOnly && (
+              <p className="m-0 rounded-2xl bg-card px-4 py-3.5 text-center text-[15px] text-ink-muted">
+                {t('lists.doneNote')}
+              </p>
+            )}
+
+            {list.items.length === 0 ? (
+              <p className="appear m-0 rounded-[20px] bg-card px-4 py-6 text-center text-[15px] text-ink-muted">
+                {t('lists.emptyItems')}
+              </p>
+            ) : toBuy.length === 0 ? (
+              <p className="appear m-0 rounded-[20px] bg-card px-4 py-6 text-center text-[15px] font-semibold text-brand">
+                {t('lists.allBought')}
+              </p>
+            ) : (
+              <ul
+                aria-label={t('lists.toBuy')}
+                className="m-0 flex list-none flex-col overflow-hidden rounded-[20px] bg-card p-0"
+              >
+                {toBuy.map(row)}
+              </ul>
+            )}
+
+            {inBasket.length > 0 && (
+              <>
+                <h2 className="m-0 px-1 pt-0.5 text-[15px] font-bold text-ink-muted">
+                  {t('lists.inBasket', { count: inBasket.length })}
+                </h2>
+                <ul
+                  aria-label={t('lists.basketLabel')}
+                  className="m-0 flex list-none flex-col overflow-hidden rounded-[20px] bg-card p-0"
+                >
+                  {inBasket.map(row)}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {list && !readOnly && <AddItemBar onAdd={add} message={error} />}
+
+      {list && (
+        <>
+          <ItemSheet
+            item={editing}
+            onOpenChange={(open) => !open && setEditing(null)}
+            onSave={edit}
+            onDelete={remove}
+          />
+          <ListFormSheet
+            open={sheet === 'edit'}
+            onOpenChange={(open) => setSheet(open ? 'edit' : null)}
+            list={list}
+            onSaved={(saved) => {
+              setList(
+                (current) => current && { ...current, title: saved.title, dueDate: saved.dueDate },
+              )
+              setSheet(null)
+            }}
+            onDelete={
+              list.createdBy === user.id
+                ? () => {
+                    setDeleteError(null)
+                    setSheet('delete')
+                  }
+                : undefined
+            }
+          />
+          <ConfirmSheet
+            open={sheet === 'delete'}
+            onOpenChange={(open) => setSheet(open ? 'delete' : null)}
+            danger
+            title={t('lists.deleteTitle')}
+            confirmLabel={t('lists.deleteYes')}
+            onConfirm={() => void deleteList()}
+            busy={deleting}
+            error={deleteError}
+          >
+            {t('lists.deleteBody', { title: list.title })}
+          </ConfirmSheet>
+        </>
+      )}
+    </div>
+  )
+}

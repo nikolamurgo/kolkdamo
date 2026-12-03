@@ -84,7 +84,11 @@ export function goBack(navigate: NavigateFunction): void {
   void transition.finished.finally(() => delete root.dataset.vt)
 }
 
-/** Screens outside the tabs (forms, a receipt) are full-screen and change as a whole. */
+/** Screens outside the tabs (forms, a receipt, a list) are full-screen and change as a whole. */
 export function screenKeyFor(pathname: string): string {
-  return pathname === '/login' || pathname.startsWith('/receipts/') ? pathname : 'tabs'
+  return pathname === '/login' ||
+    pathname.startsWith('/receipts/') ||
+    pathname.startsWith('/lists/')
+    ? pathname
+    : 'tabs'
 }

@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { GuestOnly, RequireAuth } from './auth/guards'
 import { AppShell } from './components/AppShell'
 import { Screens } from './components/Screens'
+import { ListPage } from './pages/ListPage'
 import { ListsPage } from './pages/ListsPage'
 import { LoginPage } from './pages/LoginPage'
 import { EditExpensePage, ManualExpensePage } from './pages/ManualExpensePage'
@@ -46,6 +47,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireAuth>
             <EditExpensePage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/lists/:id',
+        element: (
+          <RequireAuth>
+            <ListPage />
           </RequireAuth>
         ),
       },

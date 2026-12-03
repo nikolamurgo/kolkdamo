@@ -15,6 +15,7 @@ import { useBack } from '../lib/useBack'
 import { navigateWithDirection } from '../navigation'
 import { DateField } from '../receipts/DateField'
 import { SegmentPill } from '../components/SegmentPill'
+import { inputClass } from '../lib/fields'
 
 const SHARED_CLASS = 'bg-shared'
 
@@ -370,13 +371,6 @@ function FullScreenMessage({ message, onBack }: { message: string; onBack: () =>
       </button>
     </div>
   )
-}
-
-function inputClass(invalid: boolean): string {
-  return [
-    'h-12 rounded-[14px] border-[1.5px] bg-[#fafafa] px-3.5 text-base font-semibold text-ink outline-none placeholder:font-medium placeholder:text-[#a1a1aa] focus:border-brand focus:ring-4 focus:ring-[#d1fae5]',
-    invalid ? 'border-due' : 'border-[#d4d4d8]',
-  ].join(' ')
 }
 
 function Card({ children, gap = 'gap-2' }: { children: ReactNode; gap?: string }) {

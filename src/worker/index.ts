@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { apiError, type AppEnv } from './http'
 import { requireAuth, sameOrigin, withDb } from './middleware'
 import { auth } from './routes/auth'
+import { listsApi } from './routes/lists'
 import { balanceApi, receiptsApi, storesApi } from './routes/receipts'
 import { settlementsApi } from './routes/settlements'
 
@@ -17,6 +18,7 @@ app.route('/receipts', receiptsApi)
 app.route('/balance', balanceApi)
 app.route('/stores', storesApi)
 app.route('/settlements', settlementsApi)
+app.route('/lists', listsApi)
 
 app.notFound((c) => apiError(c, 404, 'not_found'))
 
