@@ -1,6 +1,6 @@
 import { Skeleton } from '@heroui/react'
 import { CheckCircle2, ChevronDown, ChevronLeft, PencilLine, Trash2 } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { half, otherUser, type Owner } from '../../shared/money'
@@ -13,6 +13,7 @@ import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
 import { navigateWithDirection } from '../navigation'
 import { ConfirmSheet } from '../receipts/ConfirmSheet'
+import { Message } from '../components/Message'
 
 type Sheet = 'settle' | 'delete' | null
 
@@ -519,18 +520,5 @@ function DeleteSheet({
     >
       {t('detail.deleteBody', { store: receipt.store, amount: money(receipt.totalCents) })}
     </ConfirmSheet>
-  )
-}
-
-function Message({ title, body, children }: { title?: string; body: string; children: ReactNode }) {
-  return (
-    <div
-      role="alert"
-      className="appear flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
-    >
-      {title && <h2 className="m-0 text-lg font-bold">{title}</h2>}
-      <p className="m-0 text-[15px] text-ink-muted">{body}</p>
-      {children}
-    </div>
   )
 }

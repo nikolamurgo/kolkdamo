@@ -2,11 +2,17 @@ import { render } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
+import { sortListItems } from '../../shared/lists'
 import { balanceFor, canConfirmSettlement, netSettlement, splitReceipt } from '../../shared/money'
 import type {
   AuthUser,
   BalanceInfo,
+  CreateListInput,
+  CreateListItemInput,
   CreateReceiptInput,
+  ListDetail,
+  ListItem,
+  ListSummary,
   Person,
   ReceiptDetail,
   ReceiptSummary,
@@ -44,10 +50,16 @@ type Handler = (req: { path: string; method: string; body: unknown }) => FakeRes
  * `user: null` for a signed-out start, or `handler` to answer requests yourself.
  */
 export function mockApi(
-  options: { user?: AuthUser | null; handler?: Handler; receipts?: ReceiptSummary[] } = {},
+  options: {
+    user?: AuthUser | null
+    handler?: Handler
+    receipts?: ReceiptSummary[]
+    lists?: ListDetail[]
+  } = {},
 ) {
   let user = options.user === undefined ? TEST_USER : options.user
   const receipts: ReceiptSummary[] = [...(options.receipts ?? [])]
+  const lists: ListDetail[] = (options.lists ?? []).map((l) => ({ ...l, items: [...l.items] }))
   const items = new Map<string, ReceiptDetail['items']>()
   const calls: { path: string; method: string; body: unknown }[] = []
   const fallback = ({
@@ -171,6 +183,8 @@ export function mockApi(
       }
       return { status: 200, body: balance }
     }
+    const listAnswer = fakeLists(lists, user, { path, method, body })
+    if (listAnswer) return listAnswer
     if (path === '/api/stores/recent') {
       return { status: 200, body: { stores: ['Lidl', 'Hofer', 'Mercator', 'Müller'] } }
     }
@@ -190,10 +204,142 @@ export function mockApi(
     })
   })
   vi.stubGlobal('fetch', fetchMock)
-  return { calls, receipts, setUser: (next: AuthUser | null) => (user = next) }
+  return { calls, receipts, lists, setUser: (next: AuthUser | null) => (user = next) }
 }
 
 let nextId = 1
+
+/** The lists part of the fake API, with the same rules as the server. */
+function fakeLists(
+  lists: ListDetail[],
+  user: AuthUser,
+  { path, method, body }: { path: string; method: string; body: unknown },
+): FakeResponse | undefined {
+  const summary = (list: ListDetail): ListSummary => {
+    const { items, ...rest } = list
+    return {
+      ...rest,
+      itemCount: items.length,
+      checkedCount: items.filter((i) => i.checkedAt !== null).length,
+    }
+  }
+  if (path === '/api/lists' && method === 'GET') {
+    const active = lists
+      .filter((l) => l.status === 'active')
+      .sort(
+        (a, b) =>
+          Number(a.dueDate === null) - Number(b.dueDate === null) ||
+          (a.dueDate ?? '').localeCompare(b.dueDate ?? '') ||
+          b.createdAt.localeCompare(a.createdAt),
+      )
+    return { status: 200, body: { lists: active.map(summary) } }
+  }
+  if (path === '/api/lists' && method === 'POST') {
+    const input = body as CreateListInput
+    const list: ListDetail = fakeList(
+      { title: input.title, dueDate: input.dueDate ?? null },
+      user.id,
+    )
+    lists.push(list)
+    return { status: 201, body: { list: summary(list) } }
+  }
+  const match = /^\/api\/lists\/([^/?]+)(?:\/items(?:\/([^/?]+))?)?$/.exec(path)
+  if (!match) return undefined
+  const list = lists.find((l) => l.id === decodeURIComponent(match[1]!))
+  if (!list) return apiError(404, 'not_found')
+  const isItems = path.includes('/items')
+  const itemId = match[2] && decodeURIComponent(match[2])
+  if (method !== 'GET' && list.status !== 'active') return apiError(409, 'list_done')
+  if (!isItems) {
+    if (method === 'GET') {
+      return { status: 200, body: { list: { ...summary(list), items: sortListItems(list.items) } } }
+    }
+    if (method === 'PATCH') {
+      Object.assign(list, body as object)
+      return { status: 200, body: { list: summary(list) } }
+    }
+    if (method === 'DELETE') {
+      if (list.createdBy !== user.id) return apiError(403, 'forbidden')
+      lists.splice(lists.indexOf(list), 1)
+      return { status: 204 }
+    }
+    return undefined
+  }
+  if (!itemId && method === 'POST') {
+    const input = body as CreateListItemInput
+    const item = fakeListItem(
+      {
+        name: input.name,
+        quantity: input.quantity ?? 1,
+        unit: input.unit ?? 'kos',
+        position: Math.max(-1, ...list.items.map((i) => i.position)) + 1,
+      },
+      user.id,
+    )
+    list.items.push(item)
+    return { status: 201, body: { item } }
+  }
+  const index = list.items.findIndex((i) => i.id === itemId)
+  if (index < 0) return apiError(404, 'not_found')
+  if (method === 'DELETE') {
+    list.items.splice(index, 1)
+    return { status: 204 }
+  }
+  if (method === 'PATCH') {
+    const { checked, ...changes } = body as { checked?: boolean } & Partial<ListItem>
+    const current = list.items[index]!
+    const tick =
+      checked === undefined
+        ? {}
+        : checked
+          ? {
+              checkedBy: current.checkedBy ?? user.id,
+              checkedAt: current.checkedAt ?? new Date().toISOString(),
+            }
+          : { checkedBy: null, checkedAt: null }
+    list.items[index] = { ...current, ...changes, ...tick }
+    return { status: 200, body: { item: list.items[index] } }
+  }
+  return undefined
+}
+
+/** A shopping list as the server would return it. */
+export function fakeList(
+  values: Partial<ListDetail> & { title: string },
+  createdBy: AuthUser['id'] = 'A',
+): ListDetail {
+  return {
+    id: `l${nextId++}`,
+    dueDate: null,
+    status: 'active',
+    createdBy,
+    createdAt: new Date(Date.now() + nextId).toISOString(),
+    finishedAt: null,
+    itemCount: 0,
+    checkedCount: 0,
+    items: [],
+    ...values,
+  }
+}
+
+/** An item as the server would return it; give `checkedBy` to have it ticked. */
+export function fakeListItem(
+  values: Partial<ListItem> & { name: string },
+  addedBy: AuthUser['id'] = 'A',
+): ListItem {
+  const id = `i${nextId++}`
+  return {
+    id,
+    quantity: 1,
+    unit: 'kos',
+    addedBy,
+    checkedBy: null,
+    checkedAt: values.checkedBy ? new Date(Date.now() + nextId).toISOString() : null,
+    position: nextId,
+    createdAt: new Date().toISOString(),
+    ...values,
+  }
+}
 
 /** Page size of the fake settled list. */
 export const SETTLED_PAGE = 2

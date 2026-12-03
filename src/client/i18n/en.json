@@ -50,7 +50,73 @@
   "lists": {
     "title": "Lists",
     "emptyTitle": "No lists yet",
-    "emptyBody": "Create a list for your next shop."
+    "emptyBody": "Create a list for your next shop.",
+    "active_one": "{{count}} active",
+    "active_other": "{{count}} active",
+    "new": "New list",
+    "listLabel": "Active lists",
+    "addedBy": "Added by {{name}}",
+    "progress": "{{done}} of {{count}} bought",
+    "emptyProgress": "No items yet",
+    "dueToday": "Due today",
+    "dueTomorrow": "Due tomorrow",
+    "dueYesterday": "Due yesterday",
+    "dueOn": "Due {{date}}",
+    "loadError": "Couldn't load the lists.",
+    "back": "Back to lists",
+    "edit": "Edit list",
+    "finish": "Finish",
+    "soon": "Soon",
+    "toBuy": "To buy",
+    "inBasket": "In the basket · {{count}}",
+    "basketLabel": "In the basket",
+    "emptyItems": "The list is empty. Add the first item below.",
+    "allBought": "Everything is in the basket.",
+    "newItem": "New item",
+    "addPlaceholder": "Add an item …",
+    "quantity": "Quantity",
+    "less": "Less",
+    "more": "More",
+    "unit": "Unit",
+    "add": "Add to the list",
+    "tick": "Tick {{name}}",
+    "untick": "Put {{name}} back on the list",
+    "you": "You",
+    "addedByLabel": "Added by {{name}}",
+    "delete": "Delete",
+    "deleteItemLabel": "Delete {{name}}",
+    "editItem": "Edit item",
+    "itemName": "Item",
+    "save": "Save",
+    "saving": "Saving …",
+    "deleteItem": "Delete item",
+    "cancel": "Cancel",
+    "titleLabel": "List name",
+    "titlePlaceholder": "e.g. Lidl shopping",
+    "due": "Due date",
+    "noDue": "No due date",
+    "removeDue": "Remove due date",
+    "create": "Create list",
+    "creating": "Creating …",
+    "deleteList": "Delete list",
+    "deleteTitle": "Delete the list?",
+    "deleteBody": "The list {{title}} and all its items will be deleted for both of you. This can't be undone.",
+    "deleteYes": "Yes, delete",
+    "notFoundTitle": "This list doesn't exist",
+    "notFoundBody": "It may have been deleted.",
+    "toLists": "To the lists",
+    "loadOneError": "Couldn't load the list.",
+    "doneNote": "This list is finished.",
+    "errors": {
+      "title": "Enter a name for the list.",
+      "itemName": "Enter an item name.",
+      "quantity": "Enter a quantity above 0 (e.g. 0.5).",
+      "list_done": "The list is already finished.",
+      "forbidden": "You can't do that.",
+      "not_found": "That is no longer on the list.",
+      "network": "No connection. Try again.",
+      "internal": "That didn't work. Try again."
+    }
   },
   "stats": {
     "title": "Statistics",
@@ -137,7 +203,8 @@
       "settled": "The receipt was settled in the meantime, so it can no longer be edited."
     },
     "editTitle": "Edit expense",
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "tomorrow": "Tomorrow, {{date}}"
   },
   "detail": {
     "title": "Receipt",
@@ -217,5 +284,12 @@
       "network": "No connection. Nothing was settled, try again.",
       "internal": "That didn't work. Nothing was settled, try again."
     }
+  },
+  "units": {
+    "kos": "pcs",
+    "kg": "kg",
+    "g": "g",
+    "l": "l",
+    "pak": "pack"
   }
 }
