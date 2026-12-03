@@ -84,6 +84,14 @@ export function mockApi(
     }
     if (!user) return unauthorized()
     if (path === '/api/receipts' && method === 'POST') {
+      // Same rules as the server: only a finished list, and one receipt per list.
+      const listId = (body as CreateReceiptInput).listId
+      if (listId) {
+        if (lists.find((l) => l.id === listId)?.status !== 'done') {
+          return apiError(400, 'invalid_input')
+        }
+        if (receipts.some((r) => r.listId === listId)) return apiError(409, 'list_has_receipt')
+      }
       const receipt = fakeReceipt(body as CreateReceiptInput, user.id)
       receipts.unshift(receipt)
       items.set(receipt.id, itemsOf(body as CreateReceiptInput))
@@ -160,6 +168,7 @@ export function mockApi(
       const detail: ReceiptDetail = {
         ...receipt,
         archived: false,
+        listTitle: lists.find((l) => l.id === receipt.listId)?.title ?? null,
         items: items.get(receipt.id) ?? [
           {
             id: `${receipt.id}-0`,
@@ -187,7 +196,7 @@ export function mockApi(
       }
       return { status: 200, body: balance }
     }
-    const listAnswer = fakeLists(lists, user, { path, method, body })
+    const listAnswer = fakeLists(lists, receipts, user, { path, method, body })
     if (listAnswer) return listAnswer
     if (path === '/api/stores/recent') {
       return { status: 200, body: { stores: ['Lidl', 'Hofer', 'Mercator', 'Müller'] } }
@@ -216,6 +225,7 @@ let nextId = 1
 /** The lists part of the fake API, with the same rules as the server. */
 function fakeLists(
   lists: ListDetail[],
+  receipts: ReceiptSummary[],
   user: AuthUser,
   { path, method, body }: { path: string; method: string; body: unknown },
 ): FakeResponse | undefined {
@@ -225,6 +235,7 @@ function fakeLists(
       ...rest,
       itemCount: items.length,
       checkedCount: items.filter((i) => i.checkedAt !== null).length,
+      receiptId: receipts.find((r) => r.listId === list.id)?.id ?? list.receiptId,
     }
   }
   if (path === '/api/lists' && method === 'GET') {
@@ -238,6 +249,12 @@ function fakeLists(
       )
     return { status: 200, body: { lists: active.map(summary) } }
   }
+  if (path === '/api/lists?status=done' && method === 'GET') {
+    const done = lists
+      .filter((l) => l.status === 'done')
+      .sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? ''))
+    return { status: 200, body: { lists: done.map(summary) } }
+  }
   if (path === '/api/lists' && method === 'POST') {
     const input = body as CreateListInput
     const list: ListDetail = fakeList(
@@ -246,6 +263,17 @@ function fakeLists(
     )
     lists.push(list)
     return { status: 201, body: { list: summary(list) } }
+  }
+  const finish = /^\/api\/lists\/([^/?]+)\/finish$/.exec(path)
+  if (finish && method === 'POST') {
+    const list = lists.find((l) => l.id === decodeURIComponent(finish[1]!))
+    if (!list) return apiError(404, 'not_found')
+    if (list.status !== 'active') return apiError(409, 'list_done')
+    // Items not bought are removed.
+    list.status = 'done'
+    list.finishedAt = new Date().toISOString()
+    list.items = list.items.filter((i) => i.checkedAt !== null)
+    return { status: 200, body: { list: { ...summary(list), items: sortListItems(list.items) } } }
   }
   const match = /^\/api\/lists\/([^/?]+)(?:\/items(?:\/([^/?]+))?)?$/.exec(path)
   if (!match) return undefined
@@ -321,6 +349,7 @@ export function fakeList(
     finishedAt: null,
     itemCount: 0,
     checkedCount: 0,
+    receiptId: null,
     items: [],
     ...values,
   }
@@ -385,6 +414,7 @@ export function fakeReceipt(input: CreateReceiptInput, createdBy: AuthUser['id']
     createdAt: new Date().toISOString(),
     editedBy: null,
     editedAt: null,
+    listId: input.listId ?? null,
   }
 }
 

@@ -46,11 +46,13 @@ function patchItem(listId: string, itemId: string, body: unknown, cookie = cooki
   return api(`/lists/${listId}/items/${itemId}`, { method: 'PATCH', body, cookie })
 }
 
-/** Finishing comes in Session 11; until then a finished list is made directly. */
-async function finish(listId: string) {
-  await env.DB.prepare("UPDATE lists SET status = 'done', finished_at = ?2 WHERE id = ?1")
-    .bind(listId, new Date().toISOString())
-    .run()
+const finishRequest = (listId: string, cookie = cookieA) =>
+  api(`/lists/${listId}/finish`, { method: 'POST', cookie })
+
+async function finish(listId: string, cookie = cookieA) {
+  const res = await finishRequest(listId, cookie)
+  expect(res.status).toBe(200)
+  return (await res.json<{ list: ListDetail }>()).list
 }
 
 describe('lists', () => {
@@ -213,13 +215,16 @@ describe('editing and deleting a list', () => {
   it('leaves a finished list as it is', async () => {
     const list = await createList({ title: 'Lidl' })
     const item = await addItem(list.id, { name: 'Mleko' })
+    await patchItem(list.id, item.id, { checked: true })
     await finish(list.id)
     const attempts = [
       api(`/lists/${list.id}`, { method: 'PATCH', body: { title: 'X' }, cookie: cookieA }),
       api(`/lists/${list.id}`, { method: 'DELETE', cookie: cookieA }),
       api(`/lists/${list.id}/items`, { method: 'POST', body: { name: 'Kruh' }, cookie: cookieA }),
-      patchItem(list.id, item.id, { checked: true }),
+      patchItem(list.id, item.id, { checked: false }),
+      patchItem(list.id, item.id, { name: 'Kruh' }),
       api(`/lists/${list.id}/items/${item.id}`, { method: 'DELETE', cookie: cookieA }),
+      finishRequest(list.id, cookieB),
     ]
     for (const res of await Promise.all(attempts)) {
       expect(res.status).toBe(409)
@@ -228,7 +233,84 @@ describe('editing and deleting a list', () => {
     const after = await getList(list.id)
     expect(after.title).toBe('Lidl')
     expect(after.items).toHaveLength(1)
-    expect(after.items[0]!.checkedAt).toBeNull()
+    expect(after.items[0]).toMatchObject({ name: 'Mleko', checkedBy: 'A' })
+  })
+})
+
+describe('finishing a list', () => {
+  it('finishes the list, keeps what was bought and removes the rest', async () => {
+    const list = await createList({ title: 'Lidl nakup' })
+    const milk = await addItem(list.id, { name: 'Mleko' })
+    await addItem(list.id, { name: 'Kava mleta' })
+    const bread = await addItem(list.id, { name: 'Kruh' }, cookieB)
+    await patchItem(list.id, milk.id, { checked: true })
+    await patchItem(list.id, bread.id, { checked: true }, cookieB)
+
+    const done = await finish(list.id)
+    expect(done).toMatchObject({
+      status: 'done',
+      itemCount: 2,
+      checkedCount: 2,
+      receiptId: null,
+    })
+    expect(Date.parse(done.finishedAt!)).not.toBeNaN()
+    expect(done.items.map((i) => [i.name, i.checkedBy])).toEqual(
+      expect.arrayContaining([
+        ['Mleko', 'A'],
+        ['Kruh', 'B'],
+      ]),
+    )
+    expect(done.items).toHaveLength(2)
+    expect(await getList(list.id, cookieB)).toEqual(done)
+    const left = await env.DB.prepare('SELECT count(*) AS n FROM list_items WHERE list_id = ?1')
+      .bind(list.id)
+      .first<{ n: number }>()
+    expect(left!.n).toBe(2)
+  })
+
+  it('lets either person finish, not only the creator', async () => {
+    const list = await createList({ title: 'Hofer' })
+    expect((await finish(list.id, cookieB)).status).toBe('done')
+  })
+
+  it('finishes a list where nothing (or nothing at all) was bought', async () => {
+    const empty = await createList({ title: 'Prazen' })
+    expect((await finish(empty.id)).items).toEqual([])
+    const unbought = await createList({ title: 'Nič kupljeno' })
+    await addItem(unbought.id, { name: 'Mleko' })
+    const done = await finish(unbought.id)
+    expect(done).toMatchObject({ status: 'done', itemCount: 0, items: [] })
+  })
+
+  it('moves it to the finished lists, the latest first', async () => {
+    const first = await createList({ title: 'Prvi' })
+    const second = await createList({ title: 'Drugi' })
+    await createList({ title: 'Še aktiven' })
+    await finish(first.id)
+    await finish(second.id)
+    expect((await activeLists()).map((l) => l.title)).toEqual(['Še aktiven'])
+    const res = await api('/lists?status=done', { cookie: cookieB })
+    const { lists } = await res.json<{ lists: ListSummary[] }>()
+    expect(lists.map((l) => l.title)).toEqual(['Drugi', 'Prvi'])
+  })
+
+  it('finishes only once when both phones tap at the same time', async () => {
+    const list = await createList({ title: 'Lidl' })
+    const milk = await addItem(list.id, { name: 'Mleko' })
+    await patchItem(list.id, milk.id, { checked: true })
+    const answers = await Promise.all([finishRequest(list.id), finishRequest(list.id, cookieB)])
+    expect(answers.map((r) => r.status).sort()).toEqual([200, 409])
+    const after = await getList(list.id)
+    expect(after.items.map((i) => i.name)).toEqual(['Mleko'])
+  })
+
+  it('answers 404 for an unknown list and 401 without a session', async () => {
+    const missing = await finishRequest('missing')
+    expect(missing.status).toBe(404)
+    expect(await errorCode(missing)).toBe('not_found')
+    const list = await createList({ title: 'Lidl' })
+    expect((await api(`/lists/${list.id}/finish`, { method: 'POST' })).status).toBe(401)
+    expect((await getList(list.id)).status).toBe('active')
   })
 })
 

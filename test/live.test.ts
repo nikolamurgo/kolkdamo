@@ -1,7 +1,8 @@
 import { env, exports } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLIENT_ID_HEADER, type LiveServerMessage } from '../src/shared/live'
-import type { ListItem, ListSummary } from '../src/shared/schemas'
+import { todayIso } from '../src/shared/dates'
+import type { CreateReceiptInput, ListDetail, ListItem, ListSummary } from '../src/shared/schemas'
 import { MAX_SOCKETS, type ListsRoom } from '../src/worker/rooms/ListsRoom'
 import { api, createUser, login, ORIGIN } from './helpers'
 
@@ -90,6 +91,19 @@ async function createList(title: string, cookie = cookieA, client?: string) {
   })
   expect(res.status).toBe(201)
   return (await res.json<{ list: ListSummary }>()).list
+}
+
+/** A manual expense for a finished list ("Zaključi in dodaj račun"). */
+function receiptFor(listId: string): CreateReceiptInput {
+  return {
+    source: 'manual',
+    store: 'Hofer',
+    date: todayIso(),
+    payer: 'B',
+    totalCents: 1240,
+    items: [{ name: 'Hofer', priceCents: 1240, owner: 'S' }],
+    listId,
+  }
 }
 
 async function addItem(listId: string, name: string, cookie = cookieA, client?: string) {
@@ -226,6 +240,7 @@ describe('changes', () => {
   it('sends a change for every kind of saved edit', async () => {
     const list = await createList('Lidl', cookieB)
     const item = await addItem(list.id, 'Mleko', cookieB)
+    const done = await createList('Hofer', cookieB)
     const a = await connect(cookieA, CLIENT_A)
     const headers = { [CLIENT_ID_HEADER]: CLIENT_B }
     const itemPath = `/lists/${list.id}/items/${item.id}`
@@ -238,12 +253,26 @@ describe('changes', () => {
       [itemPath, { method: 'DELETE' }],
       [`/lists/${list.id}`, { method: 'PATCH', body: { title: 'Lidl nakup' } }],
       [`/lists/${list.id}`, { method: 'DELETE' }],
+      [`/lists/${done.id}/finish`, { method: 'POST' }],
+      [`/receipts`, { method: 'POST', body: receiptFor(done.id) }],
     ]
     for (const [path, init] of edits) {
       const res = await api(path, { ...init, cookie: cookieB, headers })
       expect(res.ok, `${init.method} ${path}`).toBe(true)
-      expect(await a.changed()).toEqual({ type: 'changed', listId: list.id, by: CLIENT_B })
+      const listId = path.startsWith(`/lists/${list.id}`) ? list.id : done.id
+      expect(await a.changed()).toEqual({ type: 'changed', listId, by: CLIENT_B })
     }
+    // Deleting the receipt frees the finished list again ("Dodaj račun").
+    const { receiptId } = (
+      await (await api(`/lists/${done.id}`, { cookie: cookieB })).json<{ list: ListDetail }>()
+    ).list
+    const removed = await api(`/receipts/${receiptId}`, {
+      method: 'DELETE',
+      cookie: cookieB,
+      headers,
+    })
+    expect(removed.status).toBe(204)
+    expect(await a.changed()).toEqual({ type: 'changed', listId: done.id, by: CLIENT_B })
   })
 
   it('sends nothing for a change that was refused', async () => {

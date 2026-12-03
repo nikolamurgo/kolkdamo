@@ -10,8 +10,9 @@ import {
   type ReceiptSummary,
 } from '../../shared/schemas'
 import type { Db } from '../db'
-import { receiptItems, receipts } from '../db/schema'
+import { lists, receiptItems, receipts } from '../db/schema'
 import { apiError, type AppEnv } from '../http'
+import { notifyListChanged } from '../live'
 
 /** The columns of a receipt card. */
 const summaryColumns = {
@@ -32,6 +33,7 @@ const summaryColumns = {
   createdAt: receipts.createdAt,
   editedBy: receipts.editedBy,
   editedAt: receipts.editedAt,
+  listId: receipts.listId,
 }
 
 /** Settled receipts per page of the Poravnani tab. */
@@ -88,9 +90,15 @@ receiptsApi.post('/', async (c) => {
   const { input, split } = body
 
   const db = c.var.db
+  const { listId } = input
+  // A receipt is linked only to a finished list ("Zaključi in dodaj račun").
+  if (listId) {
+    const [list] = await db.select({ status: lists.status }).from(lists).where(eq(lists.id, listId))
+    if (list?.status !== 'done') return apiError(c, 400, 'invalid_input')
+  }
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
-  await db.batch([
+  const saved = db.batch([
     db.insert(receipts).values({
       id,
       source: input.source,
@@ -103,13 +111,24 @@ receiptsApi.post('/', async (c) => {
       bCents: split.b,
       sCents: split.s,
       owedCents: split.owed,
+      listId,
       createdBy: c.var.user.id,
       createdAt: now,
       updatedAt: now,
     }),
     db.insert(receiptItems).values(itemRows(id, input.items)),
   ])
-
+  try {
+    await saved
+  } catch (error) {
+    // The other phone added a receipt for this list first (one per list).
+    if (listId && (await db.$count(receipts, eq(receipts.listId, listId))) > 0) {
+      return apiError(c, 409, 'list_has_receipt')
+    }
+    throw error
+  }
+  // The finished list now shows "račun dodan" on the other phone too.
+  if (listId) notifyListChanged(c, listId)
   return c.json({ receipt: await findSummary(db, id) }, 201)
 })
 
@@ -155,8 +174,9 @@ receiptsApi.get('/:id', async (c) => {
   const db = c.var.db
   const id = c.req.param('id')
   const [row] = await db
-    .select({ ...summaryColumns, archived: receipts.archived })
+    .select({ ...summaryColumns, archived: receipts.archived, listTitle: lists.title })
     .from(receipts)
+    .leftJoin(lists, eq(lists.id, receipts.listId))
     .where(eq(receipts.id, id))
   if (!row) return apiError(c, 404, 'not_found')
   const items = await db
@@ -172,7 +192,10 @@ receiptsApi.get('/:id', async (c) => {
     .from(receiptItems)
     .where(eq(receiptItems.receiptId, id))
     .orderBy(asc(receiptItems.position))
-  const receipt: ReceiptDetail = { ...(row as ReceiptSummary & { archived: boolean }), items }
+  const receipt: ReceiptDetail = {
+    ...(row as ReceiptSummary & { archived: boolean; listTitle: string | null }),
+    items,
+  }
   return c.json({ receipt })
 })
 
@@ -246,6 +269,8 @@ receiptsApi.delete('/:id', async (c) => {
     .where(and(eq(receipts.id, id), eq(receipts.status, 'open')))
     .returning({ id: receipts.id })
   if (deleted.length === 0) return apiError(c, 409, 'receipt_settled')
+  // Its list can get a receipt again ("Dodaj račun").
+  if (current.listId) notifyListChanged(c, current.listId)
   return c.body(null, 204)
 })
 
