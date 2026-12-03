@@ -107,6 +107,11 @@
     "toLists": "To the lists",
     "loadOneError": "Couldn't load the list.",
     "doneNote": "This list is finished.",
+    "live": {
+      "both": "Both here, live",
+      "partnerHere": "{{name}} is in this list now",
+      "connecting": "Connecting …"
+    },
     "errors": {
       "title": "Enter a name for the list.",
       "itemName": "Enter an item name.",

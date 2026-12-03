@@ -5,15 +5,21 @@ import { genderOf } from '../lib/people'
 import { setNavDirection } from '../navigation'
 import { DuePill } from './DuePill'
 
-/** One active list: title, who made it, the due date, and how much is in the basket. */
+/**
+ * One active list: title, who made it (or that the other person is in it right now),
+ * the due date, and how much is in the basket.
+ */
 export function ListCard({
   list,
   me,
   partner,
+  partnerHere = false,
 }: {
   list: ListSummary
   me: Person
   partner: Person | null
+  /** The other person has this list open right now. */
+  partnerHere?: boolean
 }) {
   const { t } = useTranslation()
   const creator = list.createdBy === me.id ? me : partner
@@ -28,9 +34,21 @@ export function ListCard({
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="m-0 truncate text-lg font-bold">{list.title}</h3>
-          <span className="truncate text-[13px] text-ink-muted">
-            {t('lists.addedBy', { context: genderOf(creator), name: creator?.name ?? '' })}
-          </span>
+          {partnerHere && partner ? (
+            <span
+              data-testid="partner-here"
+              className="appear flex min-w-0 items-center gap-1.5 text-[13px] text-ink-muted"
+            >
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-live" />
+              <span className="truncate">
+                {t('lists.live.partnerHere', { name: partner.name })}
+              </span>
+            </span>
+          ) : (
+            <span className="truncate text-[13px] text-ink-muted">
+              {t('lists.addedBy', { context: genderOf(creator), name: creator?.name ?? '' })}
+            </span>
+          )}
         </div>
         {list.dueDate && <DuePill dueDate={list.dueDate} />}
       </div>

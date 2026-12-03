@@ -6,18 +6,22 @@ import { useNavigate } from 'react-router'
 import type { ListSummary } from '../../shared/schemas'
 import { useAuth } from '../auth/context'
 import { EmptyPage } from '../components/EmptyPage'
+import { useLive, useLiveEvents } from '../live/context'
 import { PageHeader } from '../components/PageHeader'
 import { useApiData } from '../lib/useApiData'
 import { ListCard } from '../lists/ListCard'
 import { ListFormSheet } from '../lists/ListFormSheet'
 import { navigateWithDirection } from '../navigation'
 
-/** Seznami: the active lists, the most urgent first, and "Nov seznam". */
+/** Seznami: the active lists, the most urgent first, and "Nov seznam". Live while open. */
 export function ListsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user, partner } = useAuth()
   const lists = useApiData<{ lists: ListSummary[] }>('/lists')
+  const { presence } = useLive()
+  // Any change on the other phone (a new list, a tick, a deleted list) shows here at once.
+  useLiveEvents(() => lists.reload())
   const [creating, setCreating] = useState(false)
   const active = lists.data?.lists
 
@@ -68,7 +72,12 @@ export function ListsPage() {
         >
           {active.map((list) => (
             <li key={list.id}>
-              <ListCard list={list} me={user} partner={partner} />
+              <ListCard
+                list={list}
+                me={user}
+                partner={partner}
+                partnerHere={!!partner && !!presence[list.id]?.includes(partner.id)}
+              />
             </li>
           ))}
         </ul>
