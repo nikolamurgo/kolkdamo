@@ -12,8 +12,13 @@ export default defineConfig({
         // API tests run inside the real Workers runtime (workerd), using wrangler.jsonc bindings.
         plugins: [
           cloudflareTest({
+            main: './test/worker-entry.ts',
             wrangler: { configPath: './wrangler.jsonc' },
-            miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+            miniflare: {
+              bindings: { TEST_MIGRATIONS: migrations },
+              // The live room lives in the kolkdamo-rooms Worker; in tests it runs here.
+              durableObjects: { ROOMS: { className: 'ListsRoom', useSQLite: true } },
+            },
           }),
         ],
         test: {

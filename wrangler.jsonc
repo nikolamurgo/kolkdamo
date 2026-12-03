@@ -19,6 +19,13 @@
       "migrations_dir": "migrations",
     },
   ],
+  "durable_objects": {
+    "bindings": [
+      // Live sync for the lists. The class lives in the kolkdamo-rooms Worker
+      // (wrangler.rooms.jsonc), so this Worker has no Durable Object of its own.
+      { "name": "ROOMS", "class_name": "ListsRoom", "script_name": "kolkdamo-rooms" },
+    ],
+  },
   "vars": {
     "APP_ENV": "production",
   },

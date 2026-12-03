@@ -15,6 +15,7 @@ import {
 import type { Db } from '../db'
 import { listItems, lists } from '../db/schema'
 import { apiError, type AppEnv } from '../http'
+import { notifyListChanged } from '../live'
 
 /** How many finished lists the history shows. */
 export const DONE_LISTS_LIMIT = 50
@@ -96,6 +97,7 @@ listsApi.post('/', async (c) => {
     createdBy: c.var.user.id,
     createdAt: new Date().toISOString(),
   })
+  notifyListChanged(c, id)
   return c.json({ list: await findList(db, id) }, 201)
 })
 
@@ -141,6 +143,7 @@ listsApi.patch('/:id', async (c) => {
     .where(and(eq(lists.id, id), eq(lists.status, 'active')))
     .returning({ id: lists.id })
   if (updated.length === 0) return apiError(c, 409, 'list_done')
+  notifyListChanged(c, id)
   return c.json({ list: await findList(db, id) })
 })
 
@@ -157,6 +160,7 @@ listsApi.delete('/:id', async (c) => {
     .where(and(eq(lists.id, id), eq(lists.status, 'active')))
     .returning({ id: lists.id })
   if (deleted.length === 0) return apiError(c, 409, 'list_done')
+  notifyListChanged(c, id)
   return c.body(null, 204)
 })
 
@@ -180,6 +184,7 @@ listsApi.post('/:id/items', async (c) => {
       ${new Date().toISOString()}
     WHERE ${listIsActive(listId)}`)
   if (result.meta.changes === 0) return apiError(c, 409, 'list_done')
+  notifyListChanged(c, listId)
   return c.json({ item: await findItem(db, listId, id) }, 201)
 })
 
@@ -221,6 +226,7 @@ listsApi.patch('/:id/items/:itemId', async (c) => {
       ? apiError(c, 409, 'list_done')
       : apiError(c, 404, 'not_found')
   }
+  notifyListChanged(c, listId)
   return c.json({ item: await findItem(db, listId, itemId) })
 })
 
@@ -239,5 +245,6 @@ listsApi.delete('/:id/items/:itemId', async (c) => {
     // Deleted by the other person meanwhile: it is gone either way.
     return (await findItem(db, listId, itemId)) ? apiError(c, 409, 'list_done') : c.body(null, 204)
   }
+  notifyListChanged(c, listId)
   return c.body(null, 204)
 })
