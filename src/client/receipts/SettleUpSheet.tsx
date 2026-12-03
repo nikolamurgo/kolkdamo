@@ -1,5 +1,5 @@
 import { Drawer } from '@heroui/react'
-import { ArrowDownLeft, Check, X } from 'lucide-react'
+import { ArrowDownLeft, Check } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { canConfirmSettlement, netSettlement } from '../../shared/money'
@@ -112,19 +112,10 @@ export function SettleUpSheet({
         <Drawer.Content placement="bottom">
           <Drawer.Dialog className="pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
             <Drawer.Handle />
-            <Drawer.Header className="flex flex-row items-center justify-between gap-3 text-left">
+            <Drawer.Header>
               <Drawer.Heading className="text-[22px] font-extrabold tracking-tight">
                 {t('settle.title')}
               </Drawer.Heading>
-              <button
-                type="button"
-                aria-label={t('settle.close')}
-                disabled={busy}
-                onClick={() => close(false)}
-                className="press flex size-10 items-center justify-center rounded-full bg-page text-ink"
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
             </Drawer.Header>
             <Drawer.Body className="flex flex-col gap-4">
               <fieldset className="m-0 min-w-0 border-0 p-0">
@@ -200,7 +191,10 @@ export function SettleUpSheet({
               </div>
 
               {error && (
-                <p role="alert" className="m-0 text-center text-sm font-semibold text-due-text">
+                <p
+                  role="alert"
+                  className="appear m-0 text-center text-sm font-semibold text-due-text"
+                >
                   {error}
                 </p>
               )}
@@ -227,6 +221,16 @@ export function SettleUpSheet({
                 </button>
               )}
             </Drawer.Body>
+            <Drawer.Footer>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => close(false)}
+                className="press h-[50px] w-full rounded-2xl text-base font-bold text-brand disabled:opacity-50"
+              >
+                {t('settle.cancel')}
+              </button>
+            </Drawer.Footer>
           </Drawer.Dialog>
         </Drawer.Content>
       </Drawer.Backdrop>
@@ -260,7 +264,7 @@ function ReceiptRow({
         ? 'text-brand'
         : 'text-due-text'
   return (
-    <label className="relative flex cursor-pointer items-center gap-3 bg-card p-3.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink has-[:focus-visible]:ring-inset">
+    <label className="relative flex cursor-pointer items-center gap-3 bg-card p-3.5 transition-colors duration-200 active:bg-page has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink has-[:focus-visible]:ring-inset">
       <input
         type="checkbox"
         checked={checked}
@@ -271,7 +275,7 @@ function ReceiptRow({
       <span
         aria-hidden="true"
         className={[
-          'flex size-6 shrink-0 items-center justify-center rounded-[7px] border-2 text-white transition-colors',
+          'flex size-6 shrink-0 items-center justify-center rounded-[7px] border-2 text-white transition-colors duration-200',
           checked ? 'border-brand bg-brand' : 'border-[#a1a1aa] bg-card',
         ].join(' ')}
       >

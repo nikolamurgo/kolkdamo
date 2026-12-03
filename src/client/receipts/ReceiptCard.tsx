@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { Person, ReceiptSummary } from '../../shared/schemas'
 import { useFormat } from '../lib/format'
 import { genderOf, initialOf, PERSON_CLASSES } from '../lib/people'
+import { setNavDirection } from '../navigation'
 
 /**
  * One receipt: the payer's avatar (their initial in their colour), store, date, who paid, the total, and a pill with what the
@@ -28,6 +29,7 @@ export function ReceiptCard({
 
   return (
     <Link
+      onClick={() => setNavDirection('forward')}
       to={`/receipts/${encodeURIComponent(receipt.id)}`}
       className="press flex items-center gap-3 rounded-[18px] bg-card p-3.5 text-ink no-underline shadow-[0_1px_2px_rgb(0_0_0_/_0.04)] outline-none focus-visible:ring-2 focus-visible:ring-ink"
     >

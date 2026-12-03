@@ -132,7 +132,7 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={submitting || !email || !password}
-          className="press flex h-[54px] items-center justify-center rounded-2xl bg-brand text-[17px] font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:opacity-60"
+          className="press flex h-[54px] items-center justify-center rounded-2xl bg-brand text-[17px] font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:opacity-50"
         >
           {submitting ? t('login.submitting') : t('login.submit')}
         </button>

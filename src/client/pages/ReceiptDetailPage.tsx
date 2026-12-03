@@ -11,6 +11,7 @@ import { dayOf, useFormat } from '../lib/format'
 import { dativeOf, genderOf, initialOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
+import { navigateWithDirection } from '../navigation'
 import { ConfirmSheet } from '../receipts/ConfirmSheet'
 
 type Sheet = 'settle' | 'delete' | null
@@ -63,7 +64,7 @@ export function ReceiptDetailPage() {
     run(async () => {
       await api(`/receipts/${encodeURIComponent(id)}`, { method: 'DELETE' })
       setSheet(null)
-      void navigate('/', { replace: true })
+      navigateWithDirection(navigate, '/', 'back', { replace: true })
     })
 
   const canEdit = receipt?.status === 'open' && receipt.source === 'manual'
@@ -85,7 +86,13 @@ export function ReceiptDetailPage() {
             <button
               type="button"
               aria-label={t('detail.edit')}
-              onClick={() => void navigate(`/receipts/${encodeURIComponent(id)}/edit`)}
+              onClick={() =>
+                navigateWithDirection(
+                  navigate,
+                  `/receipts/${encodeURIComponent(id)}/edit`,
+                  'forward',
+                )
+              }
               className="press flex size-11 items-center justify-center rounded-full bg-card text-ink"
             >
               <PencilLine size={20} aria-hidden="true" />
@@ -97,7 +104,7 @@ export function ReceiptDetailPage() {
           <Message title={t('detail.notFoundTitle')} body={t('detail.notFoundBody')}>
             <button
               type="button"
-              onClick={() => void navigate('/', { replace: true })}
+              onClick={() => navigateWithDirection(navigate, '/', 'back', { replace: true })}
               className="press h-11 rounded-2xl bg-brand px-5 text-[15px] font-bold text-white"
             >
               {t('detail.home')}
@@ -120,13 +127,15 @@ export function ReceiptDetailPage() {
             <Skeleton className="h-[54px] rounded-2xl" />
           </div>
         ) : (
-          <ReceiptView
-            receipt={receipt}
-            me={user}
-            partner={partner}
-            onSettle={() => openSheet('settle')}
-            onDelete={() => openSheet('delete')}
-          />
+          <div className="appear flex flex-col gap-3.5">
+            <ReceiptView
+              receipt={receipt}
+              me={user}
+              partner={partner}
+              onSettle={() => openSheet('settle')}
+              onDelete={() => openSheet('delete')}
+            />
+          </div>
         )}
       </div>
 
@@ -372,36 +381,44 @@ function ItemList({
         <ChevronDown
           size={20}
           aria-hidden="true"
-          className={`text-ink-muted transition-transform ${expanded ? 'rotate-180' : ''}`}
+          className={`text-ink-muted transition-transform duration-300 ease-[var(--ease-ios)] ${expanded ? 'rotate-180' : ''}`}
         />
       </button>
-      {expanded && (
-        <ul id={listId} className="m-0 flex list-none flex-col px-4 pt-0 pb-2">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center gap-3 border-t border-line py-2.5 text-[15px]"
-            >
-              <OwnerBadge owner={item.owner} me={me} partner={partner} small />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate">{item.name}</span>
-                {(item.quantityText || item.discountCents > 0) && (
-                  <span className="text-[13px] text-ink-muted">
-                    {[
-                      item.quantityText,
-                      item.discountCents > 0 &&
-                        t('detail.discount', { amount: money(-item.discountCents) }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                )}
-              </div>
-              <span className="font-semibold">{money(item.priceCents)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* Always rendered, so it can open and close smoothly (the row height animates). */}
+      <div
+        id={listId}
+        aria-hidden={!expanded}
+        inert={!expanded}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-ios)] ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <ul className="m-0 flex list-none flex-col px-4 pt-0 pb-2">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="flex items-center gap-3 border-t border-line py-2.5 text-[15px]"
+              >
+                <OwnerBadge owner={item.owner} me={me} partner={partner} small />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate">{item.name}</span>
+                  {(item.quantityText || item.discountCents > 0) && (
+                    <span className="text-[13px] text-ink-muted">
+                      {[
+                        item.quantityText,
+                        item.discountCents > 0 &&
+                          t('detail.discount', { amount: money(-item.discountCents) }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  )}
+                </div>
+                <span className="font-semibold">{money(item.priceCents)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </section>
   )
 }
@@ -509,7 +526,7 @@ function Message({ title, body, children }: { title?: string; body: string; chil
   return (
     <div
       role="alert"
-      className="flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
+      className="appear flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
     >
       {title && <h2 className="m-0 text-lg font-bold">{title}</h2>}
       <p className="m-0 text-[15px] text-ink-muted">{body}</p>

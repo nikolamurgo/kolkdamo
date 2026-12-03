@@ -191,7 +191,7 @@
   },
   "settle": {
     "title": "Settle up",
-    "close": "Close",
+    "cancel": "Cancel",
     "listLabel": "Receipts to settle",
     "owesYou": "{{name}} owes you",
     "youOwe": "you owe {{name}}",
