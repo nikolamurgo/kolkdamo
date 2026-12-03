@@ -188,5 +188,34 @@
     "paidToMe_f": "{{name}} paid you",
     "iPaid_m": "You paid {{name}}",
     "iPaid_f": "You paid {{name}}"
+  },
+  "settle": {
+    "title": "Settle up",
+    "close": "Close",
+    "listLabel": "Receipts to settle",
+    "owesYou": "{{name}} owes you",
+    "youOwe": "you owe {{name}}",
+    "nobody": "nobody owes",
+    "youGet": "You get",
+    "youPay": "You pay",
+    "even": "You're even",
+    "sendsYou": "{{name}} sends you",
+    "youSend": "You send {{name}}",
+    "nobodySends": "Nobody sends anything",
+    "count_one": "Settles {{count}} receipt",
+    "count_other": "Settles {{count}} receipts",
+    "offset": "amounts offset each other",
+    "none": "Pick at least one receipt",
+    "confirm_m": "I received {{amount}}",
+    "confirm_f": "I received {{amount}}",
+    "confirmEven": "Close selected receipts",
+    "wait": "{{name}} confirms once your money arrives.",
+    "saving": "Saving …",
+    "errors": {
+      "receipts_changed": "The receipts changed in the meantime. Check the selection and try again.",
+      "forbidden": "You can't confirm this.",
+      "network": "No connection. Nothing was settled, try again.",
+      "internal": "That didn't work. Nothing was settled, try again."
+    }
   }
 }

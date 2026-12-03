@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
-import { balanceFor, splitReceipt } from '../../shared/money'
+import { balanceFor, canConfirmSettlement, netSettlement, splitReceipt } from '../../shared/money'
 import type {
   AuthUser,
   BalanceInfo,
@@ -10,6 +10,7 @@ import type {
   Person,
   ReceiptDetail,
   ReceiptSummary,
+  SettleUpInput,
 } from '../../shared/schemas'
 import { AuthProvider } from '../auth/AuthProvider'
 import { initI18n } from '../i18n'
@@ -71,6 +72,34 @@ export function mockApi(
       receipts.unshift(receipt)
       items.set(receipt.id, itemsOf(body as CreateReceiptInput))
       return { status: 201, body: { receipt } }
+    }
+    if (path === '/api/settlements' && method === 'POST') {
+      // The same checks as the server: all still open, the net as shown, the right person.
+      const input = body as SettleUpInput
+      const chosen = receipts.filter((r) => input.receiptIds.includes(r.id) && r.status === 'open')
+      const net = netSettlement(chosen)
+      if (
+        chosen.length !== input.receiptIds.length ||
+        net.amountCents !== input.expectedAmountCents ||
+        net.to !== input.expectedTo
+      ) {
+        return apiError(409, 'receipts_changed')
+      }
+      if (!canConfirmSettlement(net, user.id)) return apiError(403, 'forbidden')
+      const settledAt = new Date().toISOString()
+      for (const r of chosen) {
+        receipts[receipts.indexOf(r)] = { ...r, status: 'settled', settledAt }
+      }
+      const settlement = {
+        id: `s${nextId++}`,
+        fromUser: net.from,
+        toUser: net.to,
+        amountCents: net.amountCents,
+        confirmedBy: user.id,
+        createdAt: settledAt,
+        receiptCount: chosen.length,
+      }
+      return { status: 201, body: { settlement } }
     }
     if (path === '/api/receipts?status=open') {
       return { status: 200, body: { receipts: receipts.filter((r) => r.status === 'open') } }

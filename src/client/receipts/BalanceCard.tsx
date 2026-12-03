@@ -32,10 +32,12 @@ export function BalanceCard({
   balance,
   me,
   partner,
+  onSettleUp,
 }: {
   balance: BalanceInfo | undefined
   me: Person
   partner: Person | null
+  onSettleUp: () => void
 }) {
   const { t } = useTranslation()
   const { money } = useFormat()
@@ -130,14 +132,12 @@ export function BalanceCard({
       </div>
       <button
         type="button"
-        disabled
-        className={`flex h-12 items-center justify-center gap-2 rounded-[14px] bg-white text-base font-bold disabled:cursor-not-allowed disabled:opacity-70 balance-fade ${tone.button}`}
+        disabled={!balance || balance.openCount === 0}
+        onClick={onSettleUp}
+        className={`press balance-fade flex h-12 items-center justify-center gap-2 rounded-[14px] bg-white text-base font-bold disabled:cursor-not-allowed disabled:opacity-60 ${tone.button}`}
       >
         <ArrowLeftRight size={20} strokeWidth={2.2} aria-hidden="true" />
         <span>{t('balance.settleAll', { count: balance?.openCount ?? 0 })}</span>
-        <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-bold text-brand">
-          {t('receipts.soon')}
-        </span>
       </button>
     </section>
   )
