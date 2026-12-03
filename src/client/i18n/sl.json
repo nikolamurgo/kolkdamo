@@ -69,7 +69,6 @@
     "back": "Nazaj na sezname",
     "edit": "Uredi seznam",
     "finish": "Zaključi",
-    "soon": "Kmalu",
     "toBuy": "Za kupiti",
     "inBasket": "V košarici · {{count}}",
     "basketLabel": "V košarici",
@@ -110,7 +109,6 @@
     "notFoundBody": "Morda je bil izbrisan.",
     "toLists": "Na sezname",
     "loadOneError": "Seznama ni bilo mogoče naložiti.",
-    "doneNote": "Seznam je zaključen.",
     "live": {
       "both": "Oba v živo",
       "partnerHere": "{{name}} je zdaj v seznamu",
@@ -125,6 +123,36 @@
       "not_found": "Tega ni več na seznamu.",
       "network": "Ni povezave. Poskusi znova.",
       "internal": "Ni uspelo. Poskusi znova."
+    },
+    "noActive": "Ni aktivnih seznamov. Ustvari novega za naslednji nakup.",
+    "finishSheet": {
+      "title": "Zaključi {{title}}?",
+      "bought_one": "Kupljeno {{done}} od {{count}} artikla.",
+      "bought_two": "Kupljeno {{done}} od {{count}} artiklov.",
+      "bought_few": "Kupljeno {{done}} od {{count}} artiklov.",
+      "bought_other": "Kupljeno {{done}} od {{count}} artiklov.",
+      "empty": "Seznam je prazen.",
+      "notBought": "ni kupljeno",
+      "more_one": "in še {{count}} artikel",
+      "more_two": "in še {{count}} artikla",
+      "more_few": "in še {{count}} artikli",
+      "more_other": "in še {{count}} artiklov",
+      "warning_m": "Kar ni kupljeno, bo odstranjeno s seznama. Si prepričan?",
+      "warning_f": "Kar ni kupljeno, bo odstranjeno s seznama. Si prepričana?",
+      "withReceipt": "Zaključi in dodaj račun",
+      "only": "Samo zaključi"
+    },
+    "done": {
+      "title": "Zaključeni",
+      "label": "Zaključeni seznami",
+      "card": "Zaključen {{date}}",
+      "cardWithReceipt": "Zaključen {{date}} · račun dodan",
+      "finishedOn": "Zaključen {{date}}",
+      "receiptAdded": "Račun dodan",
+      "openReceipt": "Odpri",
+      "addReceipt": "Dodaj račun",
+      "bought": "Kupljeno · {{count}}",
+      "nothingBought": "Nič ni bilo kupljeno."
     }
   },
   "stats": {
@@ -211,11 +239,13 @@
       "store": "Vpiši, kje je bil strošek.",
       "network": "Ni povezave. Strošek ni shranjen, poskusi znova.",
       "internal": "Strošek ni shranjen. Poskusi znova.",
-      "settled": "Račun je bil medtem poravnan, zato ga ni več mogoče urejati."
+      "settled": "Račun je bil medtem poravnan, zato ga ni več mogoče urejati.",
+      "listHasReceipt": "Ta seznam že ima račun. Strošek ni shranjen."
     },
     "editTitle": "Uredi strošek",
     "saveChanges": "Shrani spremembe",
-    "tomorrow": "Jutri, {{date}}"
+    "tomorrow": "Jutri, {{date}}",
+    "forList": "Za seznam: {{title}}"
   },
   "detail": {
     "title": "Račun",
@@ -267,7 +297,8 @@
     "paidToMe_m": "{{name}} ti je plačal",
     "paidToMe_f": "{{name}} ti je plačala",
     "iPaid_m": "Plačal si {{dative}}",
-    "iPaid_f": "Plačala si {{dative}}"
+    "iPaid_f": "Plačala si {{dative}}",
+    "fromList": "Iz seznama: {{title}}"
   },
   "settle": {
     "title": "Poravnaj vse",

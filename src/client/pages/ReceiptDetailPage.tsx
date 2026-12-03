@@ -1,8 +1,15 @@
 import { Skeleton } from '@heroui/react'
-import { CheckCircle2, ChevronDown, ChevronLeft, PencilLine, Trash2 } from 'lucide-react'
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ListChecks,
+  PencilLine,
+  Trash2,
+} from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { half, otherUser, type Owner } from '../../shared/money'
 import type { Person, ReceiptDetail, ReceiptItem } from '../../shared/schemas'
 import { useAuth } from '../auth/context'
@@ -11,7 +18,7 @@ import { dayOf, useFormat } from '../lib/format'
 import { dativeOf, genderOf, initialOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
-import { navigateWithDirection } from '../navigation'
+import { navigateWithDirection, setNavDirection } from '../navigation'
 import { ConfirmSheet } from '../receipts/ConfirmSheet'
 import { Message } from '../components/Message'
 
@@ -218,6 +225,19 @@ function ReceiptView({
             </span>
             {receipt.description && receipt.description !== receipt.store && (
               <span className="text-[15px] text-ink">{receipt.description}</span>
+            )}
+            {receipt.listId && receipt.listTitle && (
+              <Link
+                data-testid="from-list"
+                to={`/lists/${encodeURIComponent(receipt.listId)}`}
+                onClick={() => setNavDirection('forward')}
+                className="press flex min-w-0 items-center gap-1.5 self-start text-[13px] font-semibold text-brand no-underline"
+              >
+                <ListChecks size={15} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {t('detail.fromList', { title: receipt.listTitle })}
+                </span>
+              </Link>
             )}
           </div>
           <span

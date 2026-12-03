@@ -1,10 +1,10 @@
-import { ChevronLeft, Image } from 'lucide-react'
+import { ChevronLeft, Image, ListChecks } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { todayIso } from '../../shared/dates'
 import { parseAmount, splitReceipt, type Owner } from '../../shared/money'
-import type { CreateReceiptInput, Person, ReceiptDetail } from '../../shared/schemas'
+import type { CreateReceiptInput, ListDetail, Person, ReceiptDetail } from '../../shared/schemas'
 import type { UserId } from '../../shared/users'
 import { useAuth } from '../auth/context'
 import { api, ApiError } from '../lib/api'
@@ -21,10 +21,12 @@ const SHARED_CLASS = 'bg-shared'
 
 /**
  * "Strošek brez računa": an expense without a receipt. It is saved as a receipt
- * with one item, so settling and statistics treat it like any other.
+ * with one item, so settling and statistics treat it like any other. With `?list=`
+ * it is the receipt of that finished shopping list ("Zaključi in dodaj račun").
  */
 export function ManualExpensePage() {
-  return <ExpenseForm />
+  const [params] = useSearchParams()
+  return <ExpenseForm listId={params.get('list') || undefined} />
 }
 
 /** The same form, filled in from an open manual receipt; saving replaces it. */
@@ -79,7 +81,15 @@ type FormValues = {
   owner: Owner
 }
 
-function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: FormValues }) {
+function ExpenseForm({
+  receiptId,
+  initial,
+  listId,
+}: {
+  receiptId?: string
+  initial?: FormValues
+  listId?: string
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { money } = useFormat()
@@ -87,7 +97,17 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
   const stores = useApiData<{ stores: string[] }>('/stores/recent')
   const ids = useId()
   const editing = receiptId !== undefined
-  const back = useBack(editing ? `/receipts/${encodeURIComponent(receiptId)}` : '/')
+  const back = useBack(
+    editing
+      ? `/receipts/${encodeURIComponent(receiptId)}`
+      : listId
+        ? `/lists/${encodeURIComponent(listId)}`
+        : '/',
+  )
+  // Only for its title; the server checks the list when the receipt is saved.
+  const forList = useApiData<{ list: ListDetail }>(
+    listId ? `/lists/${encodeURIComponent(listId)}` : null,
+  ).data?.list
 
   const [amountText, setAmountText] = useState(initial?.amountText ?? '')
   const [store, setStore] = useState(initial?.store ?? '')
@@ -129,6 +149,7 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
       payer,
       totalCents: amount,
       items: [{ name: what || store.trim(), priceCents: amount, owner }],
+      ...(listId && { listId }),
     }
     try {
       if (editing) {
@@ -147,7 +168,9 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
             ? 'manual.errors.network'
             : code === 'receipt_settled'
               ? 'manual.errors.settled'
-              : 'manual.errors.internal',
+              : code === 'list_has_receipt'
+                ? 'manual.errors.listHasReceipt'
+                : 'manual.errors.internal',
         ),
       )
       setSaving(false)
@@ -174,6 +197,16 @@ function ExpenseForm({ receiptId, initial }: { receiptId?: string; initial?: For
             {editing ? t('manual.editTitle') : t('manual.title')}
           </h1>
         </header>
+
+        {forList && (
+          <p
+            data-testid="for-list"
+            className="appear m-0 flex items-center gap-2 self-center rounded-full bg-brand-tint px-3 py-1.5 text-[13px] font-semibold text-brand-dark"
+          >
+            <ListChecks size={16} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('manual.forList', { title: forList.title })}</span>
+          </p>
+        )}
 
         <Card>
           <label htmlFor={`${ids}-amount`} className="text-sm font-bold text-shared">
