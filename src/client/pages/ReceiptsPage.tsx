@@ -11,6 +11,7 @@ import { initialOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
 import { BalanceCard } from '../receipts/BalanceCard'
 import { ReceiptCard } from '../receipts/ReceiptCard'
+import { SettleUpSheet } from '../receipts/SettleUpSheet'
 
 export function ReceiptsPage() {
   const { t } = useTranslation()
@@ -20,6 +21,9 @@ export function ReceiptsPage() {
   // The tab lives in the URL, so coming back from a receipt keeps it.
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'settled' ? 'settled' : 'open'
+  const [settling, setSettling] = useState(false)
+  // Bumped after a settle-up, so the Poravnani tab loads afresh.
+  const [settledVersion, setSettledVersion] = useState(0)
   if (!user) return null
 
   const receipts = open.data?.receipts
@@ -64,7 +68,24 @@ export function ReceiptsPage() {
         </div>
       ) : (
         <>
-          <BalanceCard balance={balance.data} me={user} partner={partner} />
+          <BalanceCard
+            balance={balance.data}
+            me={user}
+            partner={partner}
+            onSettleUp={() => setSettling(true)}
+          />
+          <SettleUpSheet
+            open={settling}
+            onOpenChange={setSettling}
+            receipts={receipts ?? []}
+            me={user}
+            partner={partner}
+            onSettled={() => {
+              retry()
+              setSettledVersion((v) => v + 1)
+            }}
+            onStale={retry}
+          />
 
           <div
             role="group"
@@ -92,7 +113,7 @@ export function ReceiptsPage() {
           </div>
 
           {tab === 'settled' ? (
-            <SettledList me={user} partner={partner} />
+            <SettledList key={settledVersion} me={user} partner={partner} />
           ) : receipts === undefined ? (
             <CardSkeletons />
           ) : receipts.length === 0 ? (

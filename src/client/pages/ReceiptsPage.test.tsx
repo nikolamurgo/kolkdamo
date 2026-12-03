@@ -37,12 +37,12 @@ describe('home screen (Računi)', () => {
     expect(screen.getByText('Odprti · 0')).toBeTruthy()
   })
 
-  it('keeps the parts that come later visible but disabled', async () => {
+  it('disables Poravnaj vse when there is nothing open', async () => {
     mockApi()
     renderApp('/')
     const settle = await screen.findByRole('button', { name: /Poravnaj vse/ })
-    expect((settle as HTMLButtonElement).disabled).toBe(true)
-    expect(settle.textContent).toContain('Kmalu')
+    await waitFor(() => expect((settle as HTMLButtonElement).disabled).toBe(true))
+    expect(settle.textContent).not.toContain('Kmalu')
   })
 
   it('shows what the other person owes, with gendered Slovenian forms', async () => {

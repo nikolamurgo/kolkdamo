@@ -192,5 +192,36 @@
     "paidToMe_f": "{{name}} ti je plačala",
     "iPaid_m": "Plačal si {{dative}}",
     "iPaid_f": "Plačala si {{dative}}"
+  },
+  "settle": {
+    "title": "Poravnaj vse",
+    "close": "Zapri",
+    "listLabel": "Računi za poravnavo",
+    "owesYou": "{{name}} dolguje tebi",
+    "youOwe": "ti dolguješ {{dative}}",
+    "nobody": "nihče ne dolguje",
+    "youGet": "Dobiš",
+    "youPay": "Plačaš",
+    "even": "Sta si kvit",
+    "sendsYou": "{{name}} ti nakaže",
+    "youSend": "Nakažeš {{dative}}",
+    "nobodySends": "Nihče nikomur ne nakaže",
+    "count_one": "Zapre {{count}} račun",
+    "count_two": "Zapre {{count}} računa",
+    "count_few": "Zapre {{count}} račune",
+    "count_other": "Zapre {{count}} računov",
+    "offset": "zneski se medsebojno odštejejo",
+    "none": "Izberi vsaj en račun",
+    "confirm_m": "Prejel sem {{amount}}",
+    "confirm_f": "Prejela sem {{amount}}",
+    "confirmEven": "Zapri izbrane račune",
+    "wait": "{{name}} potrdi, ko prejme denar od tebe.",
+    "saving": "Shranjujem …",
+    "errors": {
+      "receipts_changed": "Računi so se medtem spremenili. Preveri izbor in poskusi znova.",
+      "forbidden": "Tega ne moreš potrditi.",
+      "network": "Ni povezave. Nič ni poravnano, poskusi znova.",
+      "internal": "Ni uspelo. Nič ni poravnano, poskusi znova."
+    }
   }
 }
