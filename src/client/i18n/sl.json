@@ -240,12 +240,26 @@
       "network": "Ni povezave. Strošek ni shranjen, poskusi znova.",
       "internal": "Strošek ni shranjen. Poskusi znova.",
       "settled": "Račun je bil medtem poravnan, zato ga ni več mogoče urejati.",
-      "listHasReceipt": "Ta seznam že ima račun. Strošek ni shranjen."
+      "listHasReceipt": "Ta seznam že ima račun. Strošek ni shranjen.",
+      "photoRead": "Te datoteke ni mogoče odpreti kot fotografije.",
+      "photoTooLarge": "Fotografija je prevelika (največ 2 MB).",
+      "photoNetwork": "Ni povezave. Fotografija se ni naložila.",
+      "photoUpload": "Fotografija se ni naložila.",
+      "photoFailed": "Fotografija se ni naložila. Poskusi znova ali jo odstrani.",
+      "changed": "Račun se je medtem spremenil. Odpri ga znova."
     },
     "editTitle": "Uredi strošek",
     "saveChanges": "Shrani spremembe",
     "tomorrow": "Jutri, {{date}}",
-    "forList": "Za seznam: {{title}}"
+    "forList": "Za seznam: {{title}}",
+    "photoTitle": "Fotografija računa",
+    "photoUploading": "Nalagam …",
+    "photoAttached": "Priložena",
+    "photoReplace": "Zamenjaj",
+    "photoRemove": "Odstrani fotografijo",
+    "photoOpen": "Odpri fotografijo",
+    "photoRetry": "Poskusi znova",
+    "savingPhoto": "Nalagam fotografijo …"
   },
   "detail": {
     "title": "Račun",
@@ -298,7 +312,9 @@
     "paidToMe_f": "{{name}} ti je plačala",
     "iPaid_m": "Plačal si {{dative}}",
     "iPaid_f": "Plačala si {{dative}}",
-    "fromList": "Iz seznama: {{title}}"
+    "fromList": "Iz seznama: {{title}}",
+    "photo": "Fotografija računa",
+    "photoHint": "Izbriše se 30 dni po poravnavi"
   },
   "settle": {
     "title": "Poravnaj vse",
@@ -337,5 +353,8 @@
     "g": "g",
     "l": "l",
     "pak": "pak."
+  },
+  "photo": {
+    "close": "Zapri"
   }
 }

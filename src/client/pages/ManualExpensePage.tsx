@@ -1,4 +1,4 @@
-import { ChevronLeft, Image, ListChecks } from 'lucide-react'
+import { ChevronLeft, ListChecks } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
@@ -9,11 +9,13 @@ import type { UserId } from '../../shared/users'
 import { useAuth } from '../auth/context'
 import { api, ApiError } from '../lib/api'
 import { useFormat } from '../lib/format'
+import { receiptPhotoUrl } from '../lib/photo'
 import { dativeOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
 import { navigateWithDirection } from '../navigation'
 import { DateField } from '../receipts/DateField'
+import { PhotoField, type PhotoState } from '../receipts/PhotoField'
 import { SegmentPill } from '../components/SegmentPill'
 import { inputClass } from '../lib/fields'
 
@@ -61,6 +63,7 @@ export function EditExpensePage() {
         date: receipt.date,
         payer: receipt.payer,
         owner: item.owner,
+        photoUrl: receipt.photoKey ? receiptPhotoUrl(receipt.id, receipt.photoKey) : null,
       }}
     />
   )
@@ -79,6 +82,8 @@ type FormValues = {
   date: string
   payer: UserId
   owner: Owner
+  /** The photo the receipt has now. */
+  photoUrl: string | null
 }
 
 function ExpenseForm({
@@ -115,6 +120,10 @@ function ExpenseForm({
   const [date, setDate] = useState(initial?.date ?? todayIso())
   const [payer, setPayer] = useState<UserId>(initial?.payer ?? user?.id ?? 'A')
   const [owner, setOwner] = useState<Owner>(initial?.owner ?? 'S')
+  const hadPhoto = Boolean(initial?.photoUrl)
+  const [photo, setPhoto] = useState<PhotoState>(
+    initial?.photoUrl ? { state: 'saved', url: initial.photoUrl } : { state: 'none' },
+  )
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -137,10 +146,17 @@ function ExpenseForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setShowErrors(true)
-    if (!amountValid || !storeValid || saving) return
+    if (!amountValid || !storeValid || saving || photo.state === 'uploading') return
+    if (photo.state === 'failed') {
+      setSaveError(t('manual.errors.photoFailed'))
+      return
+    }
     setSaving(true)
     setSaveError(null)
     const what = description.trim()
+    // A new photo sends its key; a removed one sends null; an unchanged one is left out.
+    const photoKey =
+      photo.state === 'ready' ? photo.key : photo.state === 'none' && hadPhoto ? null : undefined
     const body: CreateReceiptInput = {
       source: 'manual',
       store: store.trim(),
@@ -150,6 +166,7 @@ function ExpenseForm({
       totalCents: amount,
       items: [{ name: what || store.trim(), priceCents: amount, owner }],
       ...(listId && { listId }),
+      ...(photoKey !== undefined && { photoKey }),
     }
     try {
       if (editing) {
@@ -170,7 +187,9 @@ function ExpenseForm({
               ? 'manual.errors.settled'
               : code === 'list_has_receipt'
                 ? 'manual.errors.listHasReceipt'
-                : 'manual.errors.internal',
+                : code === 'receipts_changed'
+                  ? 'manual.errors.changed'
+                  : 'manual.errors.internal',
         ),
       )
       setSaving(false)
@@ -352,17 +371,13 @@ function ExpenseForm({
           </div>
         </Card>
 
-        <button
-          type="button"
-          disabled
-          className="flex min-h-16 items-center justify-center gap-2.5 rounded-[20px] border-2 border-dashed border-[#d4d4d8] bg-card text-[15px] font-bold text-shared disabled:cursor-not-allowed"
-        >
-          <Image size={22} className="text-brand" aria-hidden="true" />
-          {t('manual.photo')}
-          <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-bold text-brand">
-            {t('receipts.soon')}
-          </span>
-        </button>
+        <PhotoField
+          value={photo}
+          onChange={(next) => {
+            setPhoto(next)
+            if (next.state !== 'failed') setSaveError(null)
+          }}
+        />
 
         <div className="px-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] backdrop-blur">
           <div className="mx-auto flex w-full max-w-[480px] flex-col gap-2">
@@ -376,10 +391,16 @@ function ExpenseForm({
             )}
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || photo.state === 'uploading'}
               className="press h-[54px] w-full rounded-2xl bg-brand text-[17px] font-bold text-white disabled:opacity-50"
             >
-              {saving ? t('manual.saving') : editing ? t('manual.saveChanges') : t('manual.save')}
+              {photo.state === 'uploading'
+                ? t('manual.savingPhoto')
+                : saving
+                  ? t('manual.saving')
+                  : editing
+                    ? t('manual.saveChanges')
+                    : t('manual.save')}
             </button>
           </div>
         </div>
