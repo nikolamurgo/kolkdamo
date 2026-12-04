@@ -8,6 +8,7 @@ import {
   roundQuantity,
   type ListUnit,
 } from './lists'
+import { photoKeySchema } from './photos'
 import { MAX_AMOUNT_CENTS, OWNERS, type BalanceDirection, type Owner } from './money'
 import { USER_IDS, type Gender, type UserId } from './users'
 
@@ -77,6 +78,11 @@ export const createReceiptSchema = z.object({
     .max(64)
     .nullish()
     .transform((v) => v ?? null),
+  /**
+   * A photo uploaded with POST /uploads. When editing: left out keeps the current photo,
+   * null removes it and a new key replaces it.
+   */
+  photoKey: photoKeySchema.nullable().optional(),
 })
 export type CreateReceiptInput = z.input<typeof createReceiptSchema>
 
@@ -130,6 +136,8 @@ export type ReceiptDetail = ReceiptSummary & {
   archived: boolean
   /** The title of the list in `listId`. */
   listTitle: string | null
+  /** Set when it has a photo, served by GET /receipts/:id/photo. */
+  photoKey: string | null
 }
 
 /** A page of the Poravnani tab. */
@@ -274,6 +282,8 @@ export type ApiErrorCode =
   | 'list_done'
   | 'list_has_receipt'
   | 'forbidden'
+  | 'photo_too_large'
+  | 'photo_type'
   | 'invalid_credentials'
   | 'too_many_attempts'
   | 'unauthorized'

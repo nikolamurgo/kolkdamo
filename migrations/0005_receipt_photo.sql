@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `receipts_photo_key_unique` ON `receipts` (`photo_key`);

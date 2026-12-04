@@ -317,6 +317,7 @@ describe('GET /api/receipts/:id', () => {
         ...receipt,
         archived: false,
         listTitle: null,
+        photoKey: null,
         items: [
           {
             id: expect.any(String),
