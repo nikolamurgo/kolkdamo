@@ -267,6 +267,8 @@ export const receipts = sqliteTable(
     index('receipts_settlement_id_idx').on(t.settlementId),
     // One receipt per shopping list (NULLs don't clash).
     uniqueIndex('receipts_list_id_unique').on(t.listId),
+    // A photo belongs to one receipt.
+    uniqueIndex('receipts_photo_key_unique').on(t.photoKey),
   ],
 )
 

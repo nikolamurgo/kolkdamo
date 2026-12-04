@@ -230,12 +230,26 @@
       "network": "No connection. The expense isn't saved, try again.",
       "internal": "The expense isn't saved. Try again.",
       "settled": "The receipt was settled in the meantime, so it can no longer be edited.",
-      "listHasReceipt": "This list already has a receipt. The expense wasn't saved."
+      "listHasReceipt": "This list already has a receipt. The expense wasn't saved.",
+      "photoRead": "This file can't be opened as a photo.",
+      "photoTooLarge": "The photo is too large (2 MB at most).",
+      "photoNetwork": "No connection. The photo didn't upload.",
+      "photoUpload": "The photo didn't upload.",
+      "photoFailed": "The photo didn't upload. Try again or remove it.",
+      "changed": "The receipt changed in the meantime. Open it again."
     },
     "editTitle": "Edit expense",
     "saveChanges": "Save changes",
     "tomorrow": "Tomorrow, {{date}}",
-    "forList": "For the list: {{title}}"
+    "forList": "For the list: {{title}}",
+    "photoTitle": "Receipt photo",
+    "photoUploading": "Uploading …",
+    "photoAttached": "Attached",
+    "photoReplace": "Replace",
+    "photoRemove": "Remove photo",
+    "photoOpen": "Open photo",
+    "photoRetry": "Try again",
+    "savingPhoto": "Uploading photo …"
   },
   "detail": {
     "title": "Receipt",
@@ -286,7 +300,9 @@
     "paidToMe_f": "{{name}} paid you",
     "iPaid_m": "You paid {{name}}",
     "iPaid_f": "You paid {{name}}",
-    "fromList": "From the list: {{title}}"
+    "fromList": "From the list: {{title}}",
+    "photo": "Receipt photo",
+    "photoHint": "Deleted 30 days after settling"
   },
   "settle": {
     "title": "Settle up",
@@ -323,5 +339,8 @@
     "g": "g",
     "l": "l",
     "pak": "pack"
+  },
+  "photo": {
+    "close": "Close"
   }
 }

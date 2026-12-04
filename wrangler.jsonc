@@ -26,6 +26,10 @@
       { "name": "ROOMS", "class_name": "ListsRoom", "script_name": "kolkdamo-rooms" },
     ],
   },
+  "r2_buckets": [
+    // Receipt photos. Private: served only through /api/receipts/:id/photo.
+    { "binding": "PHOTOS", "bucket_name": "kolkdamo-photos", "jurisdiction": "eu" },
+  ],
   "vars": {
     "APP_ENV": "production",
   },

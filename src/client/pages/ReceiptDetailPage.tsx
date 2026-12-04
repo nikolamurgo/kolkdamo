@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   ListChecks,
   PencilLine,
   Trash2,
@@ -16,11 +17,13 @@ import { useAuth } from '../auth/context'
 import { api, ApiError } from '../lib/api'
 import { dayOf, useFormat } from '../lib/format'
 import { dativeOf, genderOf, initialOf, PERSON_CLASSES } from '../lib/people'
+import { receiptPhotoUrl } from '../lib/photo'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
 import { navigateWithDirection, setNavDirection } from '../navigation'
 import { ConfirmSheet } from '../receipts/ConfirmSheet'
 import { Message } from '../components/Message'
+import { PhotoViewer } from '../components/PhotoViewer'
 
 type Sheet = 'settle' | 'delete' | null
 
@@ -275,6 +278,7 @@ function ReceiptView({
 
       <Breakdown receipt={receipt} me={me} partner={partner} />
       <ItemList items={receipt.items} me={me} partner={partner} />
+      {receipt.photoKey && <PhotoRow url={receiptPhotoUrl(receipt.id, receipt.photoKey)} />}
 
       {open ? (
         <div className="flex flex-col gap-2">
@@ -441,6 +445,34 @@ function ItemList({
         </div>
       </div>
     </section>
+  )
+}
+
+/** "Fotografija računa": a thumbnail that opens the photo full screen. */
+function PhotoRow({ url }: { url: string }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="press flex items-center gap-3 rounded-[20px] bg-card px-4 py-3 text-left"
+      >
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          className="size-11 shrink-0 rounded-[10px] bg-page object-cover"
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[15px] font-semibold">{t('detail.photo')}</span>
+          <span className="truncate text-xs text-ink-muted">{t('detail.photoHint')}</span>
+        </span>
+        <ChevronRight size={20} className="shrink-0 text-ink-muted" aria-hidden="true" />
+      </button>
+      {open && <PhotoViewer src={url} label={t('detail.photo')} onClose={() => setOpen(false)} />}
+    </>
   )
 }
 

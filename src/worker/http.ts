@@ -16,6 +16,8 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   list_done: 'The list is already finished',
   list_has_receipt: 'This list already has a receipt',
   forbidden: 'Not allowed',
+  photo_too_large: 'The photo is larger than 2 MB',
+  photo_type: 'Only JPEG photos are accepted',
   invalid_credentials: 'Wrong email or password',
   too_many_attempts: 'Too many attempts, try again in 15 minutes',
   unauthorized: 'Sign in required',

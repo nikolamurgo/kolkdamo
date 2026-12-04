@@ -125,13 +125,6 @@ describe('Strošek brez računa', () => {
     expect(router.state.location.pathname).toBe('/receipts/new/manual')
     expect(amountInput().value).toBe('9,99')
   })
-
-  it('shows the photo option as coming later', async () => {
-    await openForm()
-    const photo = screen.getByRole('button', { name: /Priloži fotografijo/ })
-    expect((photo as HTMLButtonElement).disabled).toBe(true)
-    expect(photo.textContent).toContain('Kmalu')
-  })
 })
 
 describe('Uredi strošek', () => {

@@ -65,6 +65,8 @@ export function mockApi(
   const receipts: ReceiptSummary[] = [...(options.receipts ?? [])]
   const lists: ListDetail[] = (options.lists ?? []).map((l) => ({ ...l, items: [...l.items] }))
   const items = new Map<string, ReceiptDetail['items']>()
+  const photos = new Map<string, string | null>()
+  const uploads: string[] = []
   const calls: { path: string; method: string; body: unknown }[] = []
   const fallback = ({
     path,
@@ -83,6 +85,11 @@ export function mockApi(
       return { status: 204 }
     }
     if (!user) return unauthorized()
+    if (path === '/api/uploads' && method === 'POST') {
+      const photoKey = `receipts/00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}.jpg`
+      uploads.push(photoKey)
+      return { status: 201, body: { photoKey } }
+    }
     if (path === '/api/receipts' && method === 'POST') {
       // Same rules as the server: only a finished list, and one receipt per list.
       const listId = (body as CreateReceiptInput).listId
@@ -95,6 +102,7 @@ export function mockApi(
       const receipt = fakeReceipt(body as CreateReceiptInput, user.id)
       receipts.unshift(receipt)
       items.set(receipt.id, itemsOf(body as CreateReceiptInput))
+      photos.set(receipt.id, (body as CreateReceiptInput).photoKey ?? null)
       return { status: 201, body: { receipt } }
     }
     if (path === '/api/settlements' && method === 'POST') {
@@ -163,12 +171,14 @@ export function mockApi(
             : { editedBy: user.id, editedAt: new Date().toISOString() }
         receipts[index] = { ...updated, id: receipt.id, createdAt: receipt.createdAt, ...mark }
         items.set(receipt.id, itemsOf(input))
+        if (input.photoKey !== undefined) photos.set(receipt.id, input.photoKey)
         return { status: 200, body: { receipt: receipts[index] } }
       }
       const detail: ReceiptDetail = {
         ...receipt,
         archived: false,
         listTitle: lists.find((l) => l.id === receipt.listId)?.title ?? null,
+        photoKey: photos.get(receipt.id) ?? null,
         items: items.get(receipt.id) ?? [
           {
             id: `${receipt.id}-0`,
@@ -207,7 +217,8 @@ export function mockApi(
     const req = {
       path: String(input),
       method: init?.method ?? 'GET',
-      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      // JSON is parsed; a file (a photo upload) is passed on as it is.
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : (init?.body ?? undefined),
     }
     calls.push(req)
     const res = (await options.handler?.(req)) ?? fallback(req)
@@ -217,7 +228,15 @@ export function mockApi(
     })
   })
   vi.stubGlobal('fetch', fetchMock)
-  return { calls, receipts, lists, setUser: (next: AuthUser | null) => (user = next) }
+  return {
+    calls,
+    receipts,
+    lists,
+    uploads,
+    /** Gives a receipt a photo, as if it was saved with one. */
+    setPhoto: (receiptId: string, photoKey: string | null) => photos.set(receiptId, photoKey),
+    setUser: (next: AuthUser | null) => (user = next),
+  }
 }
 
 let nextId = 1
