@@ -1,4 +1,6 @@
+import { CLIENT_ID_HEADER } from '../../shared/live'
 import type { ApiErrorCode } from '../../shared/schemas'
+import { CLIENT_ID } from './clientId'
 
 /** An API error, or `network` when the request never got an answer. */
 export class ApiError extends Error {
@@ -19,17 +21,23 @@ export function onUnauthorized(listener: Listener): () => void {
   return () => unauthorizedListeners.delete(listener)
 }
 
+/** Sends JSON, or a file (a Blob) as it is, with its own type. */
 export async function api<T>(
   path: string,
   init: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown } = {},
 ): Promise<T> {
+  const { body } = init
+  const file = body instanceof Blob ? body : null
+  // The client id lets the live connection skip the news about this phone's own changes.
+  const headers: Record<string, string> = { [CLIENT_ID_HEADER]: CLIENT_ID }
+  if (body !== undefined) headers['Content-Type'] = file ? file.type : 'application/json'
   let res: Response
   try {
     res = await fetch(`/api${path}`, {
       method: init.method ?? 'GET',
       credentials: 'same-origin',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers,
+      body: body === undefined ? undefined : (file ?? JSON.stringify(body)),
     })
   } catch {
     throw new ApiError('network', 0)

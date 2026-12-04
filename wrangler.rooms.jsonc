@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Live sync rooms for the shopping lists. Deployed on its own:
+  //   npx wrangler deploy -c wrangler.rooms.jsonc
+  // Only the app Worker (kolkdamo) reaches it, through its ROOMS binding.
+  "name": "kolkdamo-rooms",
+  "main": "src/worker/rooms/index.ts",
+  "compatibility_date": "2026-11-25",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "ListsRoom" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ListsRoom"] }],
+}

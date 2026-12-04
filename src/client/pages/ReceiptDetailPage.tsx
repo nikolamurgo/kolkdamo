@@ -1,18 +1,29 @@
 import { Skeleton } from '@heroui/react'
-import { CheckCircle2, ChevronDown, ChevronLeft, PencilLine, Trash2 } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ListChecks,
+  PencilLine,
+  Trash2,
+} from 'lucide-react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { half, otherUser, type Owner } from '../../shared/money'
 import type { Person, ReceiptDetail, ReceiptItem } from '../../shared/schemas'
 import { useAuth } from '../auth/context'
 import { api, ApiError } from '../lib/api'
 import { dayOf, useFormat } from '../lib/format'
 import { dativeOf, genderOf, initialOf, PERSON_CLASSES } from '../lib/people'
+import { receiptPhotoUrl } from '../lib/photo'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
-import { navigateWithDirection } from '../navigation'
+import { navigateWithDirection, setNavDirection } from '../navigation'
 import { ConfirmSheet } from '../receipts/ConfirmSheet'
+import { Message } from '../components/Message'
+import { PhotoViewer } from '../components/PhotoViewer'
 
 type Sheet = 'settle' | 'delete' | null
 
@@ -218,6 +229,19 @@ function ReceiptView({
             {receipt.description && receipt.description !== receipt.store && (
               <span className="text-[15px] text-ink">{receipt.description}</span>
             )}
+            {receipt.listId && receipt.listTitle && (
+              <Link
+                data-testid="from-list"
+                to={`/lists/${encodeURIComponent(receipt.listId)}`}
+                onClick={() => setNavDirection('forward')}
+                className="press flex min-w-0 items-center gap-1.5 self-start text-[13px] font-semibold text-brand no-underline"
+              >
+                <ListChecks size={15} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {t('detail.fromList', { title: receipt.listTitle })}
+                </span>
+              </Link>
+            )}
           </div>
           <span
             className={[
@@ -254,6 +278,7 @@ function ReceiptView({
 
       <Breakdown receipt={receipt} me={me} partner={partner} />
       <ItemList items={receipt.items} me={me} partner={partner} />
+      {receipt.photoKey && <PhotoRow url={receiptPhotoUrl(receipt.id, receipt.photoKey)} />}
 
       {open ? (
         <div className="flex flex-col gap-2">
@@ -423,6 +448,34 @@ function ItemList({
   )
 }
 
+/** "Fotografija računa": a thumbnail that opens the photo full screen. */
+function PhotoRow({ url }: { url: string }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="press flex items-center gap-3 rounded-[20px] bg-card px-4 py-3 text-left"
+      >
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          className="size-11 shrink-0 rounded-[10px] bg-page object-cover"
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[15px] font-semibold">{t('detail.photo')}</span>
+          <span className="truncate text-xs text-ink-muted">{t('detail.photoHint')}</span>
+        </span>
+        <ChevronRight size={20} className="shrink-0 text-ink-muted" aria-hidden="true" />
+      </button>
+      {open && <PhotoViewer src={url} label={t('detail.photo')} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
 function ownerName(owner: Owner, me: Person, partner: Person | null, shared: string): string {
   if (owner === 'S') return shared
   return owner === me.id ? me.name : (partner?.name ?? owner)
@@ -519,18 +572,5 @@ function DeleteSheet({
     >
       {t('detail.deleteBody', { store: receipt.store, amount: money(receipt.totalCents) })}
     </ConfirmSheet>
-  )
-}
-
-function Message({ title, body, children }: { title?: string; body: string; children: ReactNode }) {
-  return (
-    <div
-      role="alert"
-      className="appear flex flex-col items-center gap-3 rounded-[20px] bg-card px-6 py-8 text-center"
-    >
-      {title && <h2 className="m-0 text-lg font-bold">{title}</h2>}
-      <p className="m-0 text-[15px] text-ink-muted">{body}</p>
-      {children}
-    </div>
   )
 }

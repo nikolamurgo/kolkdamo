@@ -236,6 +236,21 @@ describe('lists', () => {
     expect(await db().select().from(schema.listItems)).toEqual([])
   })
 
+  it('allows one receipt per list, and any number without a list', async () => {
+    await db().insert(schema.lists).values({ id: 'l1', title: 'Nakup', createdBy: 'A' })
+    await db()
+      .insert(schema.receipts)
+      .values(receipt({ listId: 'l1' }))
+    await expect(
+      db()
+        .insert(schema.receipts)
+        .values(receipt({ listId: 'l1' })),
+    ).rejects.toThrow()
+    await db().insert(schema.receipts).values(receipt())
+    await db().insert(schema.receipts).values(receipt())
+    expect(await db().$count(schema.receipts)).toBe(3)
+  })
+
   it.each([
     ['a done list without a finish time', { status: 'done' as const }],
     ['a bad due date', { dueDate: 'jutri' }],

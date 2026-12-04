@@ -9,6 +9,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import { LIST_UNITS } from '../../shared/lists'
 import { OWNERS } from '../../shared/money'
 import { GENDERS, type UserId } from '../../shared/users'
 
@@ -145,7 +146,7 @@ export const settlements = sqliteTable(
   ],
 )
 
-/** Shopping lists. Created here so receipts can link to them; the screens come later. */
+/** Shopping lists: active while shopping, then done (kept as history). */
 export const lists = sqliteTable(
   'lists',
   {
@@ -172,8 +173,6 @@ export const lists = sqliteTable(
     index('lists_status_idx').on(t.status),
   ],
 )
-
-export const LIST_UNITS = ['kos', 'kg', 'g', 'l', 'pak.'] as const
 
 export const listItems = sqliteTable(
   'list_items',
@@ -266,7 +265,10 @@ export const receipts = sqliteTable(
     index('receipts_status_settled_at_idx').on(t.status, t.settledAt),
     index('receipts_date_idx').on(t.date),
     index('receipts_settlement_id_idx').on(t.settlementId),
-    index('receipts_list_id_idx').on(t.listId),
+    // One receipt per shopping list (NULLs don't clash).
+    uniqueIndex('receipts_list_id_unique').on(t.listId),
+    // A photo belongs to one receipt.
+    uniqueIndex('receipts_photo_key_unique').on(t.photoKey),
   ],
 )
 

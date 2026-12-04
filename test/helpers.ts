@@ -23,9 +23,15 @@ export async function createUser(id: UserId, email: string, password: string, na
 /** Calls the API like the app does: same origin, JSON body, optional session cookie. */
 export function api(
   path: string,
-  init: { method?: string; body?: unknown; cookie?: string; origin?: string | null } = {},
+  init: {
+    method?: string
+    body?: unknown
+    cookie?: string
+    origin?: string | null
+    headers?: Record<string, string>
+  } = {},
 ) {
-  const headers = new Headers()
+  const headers = new Headers(init.headers)
   if (init.body !== undefined) headers.set('Content-Type', 'application/json')
   if (init.cookie) headers.set('Cookie', init.cookie)
   if (init.origin !== null) headers.set('Origin', init.origin ?? ORIGIN)

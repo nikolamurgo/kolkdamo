@@ -1,9 +1,12 @@
 import { Hono } from 'hono'
 import { apiError, type AppEnv } from './http'
 import { requireAuth, sameOrigin, withDb } from './middleware'
+import { liveApi } from './live'
 import { auth } from './routes/auth'
+import { listsApi } from './routes/lists'
 import { balanceApi, receiptsApi, storesApi } from './routes/receipts'
 import { settlementsApi } from './routes/settlements'
+import { uploadsApi } from './routes/uploads'
 
 export type { AppEnv }
 
@@ -17,6 +20,10 @@ app.route('/receipts', receiptsApi)
 app.route('/balance', balanceApi)
 app.route('/stores', storesApi)
 app.route('/settlements', settlementsApi)
+app.route('/uploads', uploadsApi)
+// Before /lists, so `live` isn't read as a list id.
+app.route('/lists/live', liveApi)
+app.route('/lists', listsApi)
 
 app.notFound((c) => apiError(c, 404, 'not_found'))
 

@@ -4,6 +4,8 @@ import { todayIso } from '../src/shared/dates'
 import type {
   BalanceInfo,
   CreateReceiptInput,
+  ListDetail,
+  ListSummary,
   ReceiptDetail,
   ReceiptPage,
   ReceiptSummary,
@@ -314,6 +316,8 @@ describe('GET /api/receipts/:id', () => {
       expect(await detail(receipt.id, cookie)).toEqual({
         ...receipt,
         archived: false,
+        listTitle: null,
+        photoKey: null,
         items: [
           {
             id: expect.any(String),
@@ -556,5 +560,86 @@ describe('GET /api/receipts?status=settled (pages)', () => {
   it('rejects a broken cursor', async () => {
     const res = await api('/receipts?status=settled&cursor=%%%', { cookie: cookieA })
     expect(res.status).toBe(400)
+  })
+})
+
+describe('receipts for a finished shopping list', () => {
+  async function finishedList(title = 'Lidl nakup') {
+    const res = await api('/lists', { method: 'POST', body: { title }, cookie: cookieA })
+    const { list } = await res.json<{ list: ListSummary }>()
+    const done = await api(`/lists/${list.id}/finish`, { method: 'POST', cookie: cookieA })
+    expect(done.status).toBe(200)
+    return list
+  }
+  const listOf = async (id: string, cookie = cookieA) =>
+    (await (await api(`/lists/${id}`, { cookie })).json<{ list: ListDetail }>()).list
+
+  it('links the receipt to the list both ways', async () => {
+    const list = await finishedList()
+    const receipt = await createOk(expense({ listId: list.id }), cookieB)
+    expect(receipt.listId).toBe(list.id)
+    expect((await listOf(list.id)).receiptId).toBe(receipt.id)
+    const res = await api('/lists?status=done', { cookie: cookieA })
+    const [card] = (await res.json<{ lists: ListSummary[] }>()).lists
+    expect(card!.receiptId).toBe(receipt.id)
+    expect(await detail(receipt.id)).toMatchObject({ listId: list.id, listTitle: 'Lidl nakup' })
+  })
+
+  it('leaves a receipt without a list unlinked', async () => {
+    const receipt = await createOk(expense())
+    expect(receipt.listId).toBeNull()
+    expect(await detail(receipt.id)).toMatchObject({ listId: null, listTitle: null })
+  })
+
+  it('refuses an active or unknown list', async () => {
+    const res = await api('/lists', { method: 'POST', body: { title: 'Aktiven' }, cookie: cookieA })
+    const { list } = await res.json<{ list: ListSummary }>()
+    for (const listId of [list.id, 'missing']) {
+      const answer = await create(expense({ listId }))
+      expect(answer.status).toBe(400)
+      expect(await errorCode(answer)).toBe('invalid_input')
+    }
+    expect(await countRows('receipts')).toBe(0)
+  })
+
+  it('allows one receipt per list', async () => {
+    const list = await finishedList()
+    const first = await createOk(expense({ listId: list.id }))
+    const second = await create(expense({ listId: list.id, amount: 500 }), cookieB)
+    expect(second.status).toBe(409)
+    expect(await errorCode(second)).toBe('list_has_receipt')
+    expect((await listOf(list.id)).receiptId).toBe(first.id)
+    expect(await countRows('receipts')).toBe(1)
+    expect(await countRows('receipt_items')).toBe(1)
+  })
+
+  it('saves only one when both phones add a receipt at the same time', async () => {
+    const list = await finishedList()
+    const answers = await Promise.all([
+      create(expense({ listId: list.id })),
+      create(expense({ listId: list.id, payer: 'B' }), cookieB),
+    ])
+    expect(answers.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(await countRows('receipts')).toBe(1)
+    expect(await countRows('receipt_items')).toBe(1)
+  })
+
+  it('frees the list again when its receipt is deleted', async () => {
+    const list = await finishedList()
+    const receipt = await createOk(expense({ listId: list.id }))
+    expect((await remove(receipt.id, cookieA)).status).toBe(204)
+    expect((await listOf(list.id)).receiptId).toBeNull()
+    const again = await createOk(expense({ listId: list.id }), cookieB)
+    expect((await listOf(list.id)).receiptId).toBe(again.id)
+  })
+
+  it('keeps the link when the receipt is edited', async () => {
+    const list = await finishedList()
+    const other = await finishedList('Hofer')
+    const receipt = await createOk(expense({ listId: list.id }))
+    const res = await edit(receipt.id, expense({ amount: 999, listId: other.id }), cookieB)
+    expect(res.status).toBe(200)
+    expect(await detail(receipt.id)).toMatchObject({ listId: list.id, totalCents: 999 })
+    expect((await listOf(other.id)).receiptId).toBeNull()
   })
 })

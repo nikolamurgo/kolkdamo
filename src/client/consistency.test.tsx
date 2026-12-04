@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { fakeReceipt, mockApi, renderApp } from './test/render'
+import { fakeList, fakeListItem, fakeReceipt, mockApi, renderApp } from './test/render'
 
 // The same look and motion everywhere: titles, press feedback, sheets, slides.
 
@@ -33,6 +33,8 @@ function withoutPress(root: ParentNode = document) {
   return [...root.querySelectorAll<HTMLElement>('button, a[href]')].filter(
     (el) =>
       !el.classList.contains('press') &&
+      // A list row lights up as a whole instead.
+      !el.hasAttribute('data-row-press') &&
       !el.closest('[role="group"]') &&
       !el.hasAttribute('disabled') &&
       // Hidden helpers for screen readers (e.g. a sheet's "Dismiss") can't be tapped.
@@ -98,6 +100,38 @@ describe('press feedback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Uredi' }))
     await screen.findByRole('heading', { name: 'Uredi strošek' })
     expect(withoutPress()).toEqual([])
+  })
+
+  it('is the same on Seznami and the new-list sheet', async () => {
+    mockApi({ lists: [fakeList({ title: 'Lidl' })] })
+    renderApp('/lists')
+    await screen.findByRole('link', { name: /Lidl/ })
+    expect(withoutPress()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Nov seznam' }))
+    expect(withoutPress(await screen.findByRole('dialog'))).toEqual([])
+  })
+
+  it('is the same on a list and its sheets', async () => {
+    const list = fakeList({
+      title: 'Lidl',
+      items: [fakeListItem({ name: 'Mleko' }), fakeListItem({ name: 'Kruh', checkedBy: 'B' })],
+    })
+    mockApi({ lists: [list] })
+    renderApp(`/lists/${list.id}`)
+    await screen.findByRole('heading', { level: 1, name: 'Lidl' })
+    expect(withoutPress()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: /^Uredi artikel: Mleko/ }))
+    let dialog = await screen.findByRole('dialog')
+    expect(withoutPress(dialog)).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Prekliči' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    fireEvent.click(screen.getByRole('button', { name: 'Uredi seznam' }))
+    dialog = await screen.findByRole('dialog')
+    expect(withoutPress(dialog)).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Prekliči' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('is the same in Nastavitve', async () => {
@@ -180,6 +214,40 @@ describe('every screen change slides the same way', () => {
     await screen.findByRole('heading', { name: 'Račun' })
     fireEvent.click(screen.getByRole('button', { name: 'Nazaj' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('forward into a list, back with Nazaj', async () => {
+    mockApi({ lists: [fakeList({ title: 'Lidl' })] })
+    const { router } = renderApp('/lists')
+    fireEvent.click(await screen.findByRole('link', { name: /Lidl/ }))
+    expect(nav()).toBe('forward')
+    await screen.findByRole('heading', { level: 1, name: 'Lidl' })
+    fireEvent.click(screen.getByRole('button', { name: 'Nazaj na sezname' }))
+    expect(nav()).toBe('back')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/lists'))
+  })
+
+  it('forward into a new list, back after deleting it', async () => {
+    mockApi()
+    const { router } = renderApp('/lists')
+    fireEvent.click(await screen.findByRole('button', { name: 'Nov seznam' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Ime seznama'), { target: { value: 'Lidl' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ustvari seznam' }))
+    await screen.findByRole('heading', { level: 1, name: 'Lidl' })
+    expect(nav()).toBe('forward')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Uredi seznam' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Izbriši seznam' }),
+    )
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Izbrišeš seznam?' })).getByRole('button', {
+        name: 'Da, izbriši',
+      }),
+    )
+    await waitFor(() => expect(router.state.location.pathname).toBe('/lists'))
+    expect(nav()).toBe('back')
   })
 
   it('forward to a tab on the right, back to one on the left', async () => {

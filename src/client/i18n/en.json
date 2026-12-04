@@ -50,7 +50,102 @@
   "lists": {
     "title": "Lists",
     "emptyTitle": "No lists yet",
-    "emptyBody": "Create a list for your next shop."
+    "emptyBody": "Create a list for your next shop.",
+    "active_one": "{{count}} active",
+    "active_other": "{{count}} active",
+    "new": "New list",
+    "listLabel": "Active lists",
+    "addedBy": "Added by {{name}}",
+    "progress": "{{done}} of {{count}} bought",
+    "emptyProgress": "No items yet",
+    "dueToday": "Due today",
+    "dueTomorrow": "Due tomorrow",
+    "dueYesterday": "Due yesterday",
+    "dueOn": "Due {{date}}",
+    "loadError": "Couldn't load the lists.",
+    "back": "Back to lists",
+    "edit": "Edit list",
+    "finish": "Finish",
+    "toBuy": "To buy",
+    "inBasket": "In the basket · {{count}}",
+    "basketLabel": "In the basket",
+    "emptyItems": "The list is empty. Add the first item below.",
+    "allBought": "Everything is in the basket.",
+    "newItem": "New item",
+    "addPlaceholder": "Add an item …",
+    "quantity": "Quantity",
+    "less": "Less",
+    "more": "More",
+    "unit": "Unit",
+    "add": "Add to the list",
+    "tick": "Tick {{name}}",
+    "untick": "Put {{name}} back on the list",
+    "you": "You",
+    "addedByLabel": "Added by {{name}}",
+    "delete": "Delete",
+    "deleteItemLabel": "Delete {{name}}",
+    "editItem": "Edit item",
+    "itemName": "Item",
+    "save": "Save",
+    "saving": "Saving …",
+    "deleteItem": "Delete item",
+    "cancel": "Cancel",
+    "titleLabel": "List name",
+    "titlePlaceholder": "e.g. Lidl shopping",
+    "due": "Due date",
+    "noDue": "No due date",
+    "removeDue": "Remove due date",
+    "create": "Create list",
+    "creating": "Creating …",
+    "deleteList": "Delete list",
+    "deleteTitle": "Delete the list?",
+    "deleteBody": "The list {{title}} and all its items will be deleted for both of you. This can't be undone.",
+    "deleteYes": "Yes, delete",
+    "notFoundTitle": "This list doesn't exist",
+    "notFoundBody": "It may have been deleted.",
+    "toLists": "To the lists",
+    "loadOneError": "Couldn't load the list.",
+    "live": {
+      "both": "Both here, live",
+      "partnerHere": "{{name}} is in this list now",
+      "connecting": "Connecting …"
+    },
+    "errors": {
+      "title": "Enter a name for the list.",
+      "itemName": "Enter an item name.",
+      "quantity": "Enter a quantity above 0 (e.g. 0.5).",
+      "list_done": "The list is already finished.",
+      "forbidden": "You can't do that.",
+      "not_found": "That is no longer on the list.",
+      "network": "No connection. Try again.",
+      "internal": "That didn't work. Try again."
+    },
+    "noActive": "No active lists. Make one for the next shop.",
+    "finishSheet": {
+      "title": "Finish {{title}}?",
+      "bought_one": "{{done}} of {{count}} item bought.",
+      "bought_other": "{{done}} of {{count}} items bought.",
+      "empty": "The list is empty.",
+      "notBought": "not bought",
+      "more_one": "and {{count}} more item",
+      "more_other": "and {{count}} more items",
+      "warning_m": "Anything not bought will be removed from the list. Are you sure?",
+      "warning_f": "Anything not bought will be removed from the list. Are you sure?",
+      "withReceipt": "Finish and add receipt",
+      "only": "Just finish"
+    },
+    "done": {
+      "title": "Finished",
+      "label": "Finished lists",
+      "card": "Finished {{date}}",
+      "cardWithReceipt": "Finished {{date}} · receipt added",
+      "finishedOn": "Finished {{date}}",
+      "receiptAdded": "Receipt added",
+      "openReceipt": "Open",
+      "addReceipt": "Add receipt",
+      "bought": "Bought · {{count}}",
+      "nothingBought": "Nothing was bought."
+    }
   },
   "stats": {
     "title": "Statistics",
@@ -134,10 +229,27 @@
       "store": "Enter where the expense was.",
       "network": "No connection. The expense isn't saved, try again.",
       "internal": "The expense isn't saved. Try again.",
-      "settled": "The receipt was settled in the meantime, so it can no longer be edited."
+      "settled": "The receipt was settled in the meantime, so it can no longer be edited.",
+      "listHasReceipt": "This list already has a receipt. The expense wasn't saved.",
+      "photoRead": "This file can't be opened as a photo.",
+      "photoTooLarge": "The photo is too large (2 MB at most).",
+      "photoNetwork": "No connection. The photo didn't upload.",
+      "photoUpload": "The photo didn't upload.",
+      "photoFailed": "The photo didn't upload. Try again or remove it.",
+      "changed": "The receipt changed in the meantime. Open it again."
     },
     "editTitle": "Edit expense",
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "tomorrow": "Tomorrow, {{date}}",
+    "forList": "For the list: {{title}}",
+    "photoTitle": "Receipt photo",
+    "photoUploading": "Uploading …",
+    "photoAttached": "Attached",
+    "photoReplace": "Replace",
+    "photoRemove": "Remove photo",
+    "photoOpen": "Open photo",
+    "photoRetry": "Try again",
+    "savingPhoto": "Uploading photo …"
   },
   "detail": {
     "title": "Receipt",
@@ -187,7 +299,10 @@
     "paidToMe_m": "{{name}} paid you",
     "paidToMe_f": "{{name}} paid you",
     "iPaid_m": "You paid {{name}}",
-    "iPaid_f": "You paid {{name}}"
+    "iPaid_f": "You paid {{name}}",
+    "fromList": "From the list: {{title}}",
+    "photo": "Receipt photo",
+    "photoHint": "Deleted 30 days after settling"
   },
   "settle": {
     "title": "Settle up",
@@ -217,5 +332,15 @@
       "network": "No connection. Nothing was settled, try again.",
       "internal": "That didn't work. Nothing was settled, try again."
     }
+  },
+  "units": {
+    "kos": "pcs",
+    "kg": "kg",
+    "g": "g",
+    "l": "l",
+    "pak": "pack"
+  },
+  "photo": {
+    "close": "Close"
   }
 }
