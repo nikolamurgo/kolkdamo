@@ -45,6 +45,7 @@ describe('migrations', () => {
       '0001_money.sql',
       '0002_user_grammar.sql',
       '0003_receipt_edits.sql',
+      '0004_list_receipt.sql',
     ])
   })
 

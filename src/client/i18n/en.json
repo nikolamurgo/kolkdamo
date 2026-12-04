@@ -66,7 +66,6 @@
     "back": "Back to lists",
     "edit": "Edit list",
     "finish": "Finish",
-    "soon": "Soon",
     "toBuy": "To buy",
     "inBasket": "In the basket · {{count}}",
     "basketLabel": "In the basket",
@@ -106,7 +105,6 @@
     "notFoundBody": "It may have been deleted.",
     "toLists": "To the lists",
     "loadOneError": "Couldn't load the list.",
-    "doneNote": "This list is finished.",
     "live": {
       "both": "Both here, live",
       "partnerHere": "{{name}} is in this list now",
@@ -121,6 +119,32 @@
       "not_found": "That is no longer on the list.",
       "network": "No connection. Try again.",
       "internal": "That didn't work. Try again."
+    },
+    "noActive": "No active lists. Make one for the next shop.",
+    "finishSheet": {
+      "title": "Finish {{title}}?",
+      "bought_one": "{{done}} of {{count}} item bought.",
+      "bought_other": "{{done}} of {{count}} items bought.",
+      "empty": "The list is empty.",
+      "notBought": "not bought",
+      "more_one": "and {{count}} more item",
+      "more_other": "and {{count}} more items",
+      "warning_m": "Anything not bought will be removed from the list. Are you sure?",
+      "warning_f": "Anything not bought will be removed from the list. Are you sure?",
+      "withReceipt": "Finish and add receipt",
+      "only": "Just finish"
+    },
+    "done": {
+      "title": "Finished",
+      "label": "Finished lists",
+      "card": "Finished {{date}}",
+      "cardWithReceipt": "Finished {{date}} · receipt added",
+      "finishedOn": "Finished {{date}}",
+      "receiptAdded": "Receipt added",
+      "openReceipt": "Open",
+      "addReceipt": "Add receipt",
+      "bought": "Bought · {{count}}",
+      "nothingBought": "Nothing was bought."
     }
   },
   "stats": {
@@ -205,11 +229,13 @@
       "store": "Enter where the expense was.",
       "network": "No connection. The expense isn't saved, try again.",
       "internal": "The expense isn't saved. Try again.",
-      "settled": "The receipt was settled in the meantime, so it can no longer be edited."
+      "settled": "The receipt was settled in the meantime, so it can no longer be edited.",
+      "listHasReceipt": "This list already has a receipt. The expense wasn't saved."
     },
     "editTitle": "Edit expense",
     "saveChanges": "Save changes",
-    "tomorrow": "Tomorrow, {{date}}"
+    "tomorrow": "Tomorrow, {{date}}",
+    "forList": "For the list: {{title}}"
   },
   "detail": {
     "title": "Receipt",
@@ -259,7 +285,8 @@
     "paidToMe_m": "{{name}} paid you",
     "paidToMe_f": "{{name}} paid you",
     "iPaid_m": "You paid {{name}}",
-    "iPaid_f": "You paid {{name}}"
+    "iPaid_f": "You paid {{name}}",
+    "fromList": "From the list: {{title}}"
   },
   "settle": {
     "title": "Settle up",

@@ -1,26 +1,29 @@
-import { Chip, Skeleton } from '@heroui/react'
-import { ChevronLeft, PencilLine } from 'lucide-react'
+import { Skeleton } from '@heroui/react'
+import { ChevronLeft, ChevronRight, CircleCheck, PencilLine, ReceiptText } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { sortListItems } from '../../shared/lists'
 import type { ListDetail, ListItem } from '../../shared/schemas'
 import { useAuth } from '../auth/context'
+import { AddReceiptSheet } from '../components/AddSheet'
 import { Message } from '../components/Message'
 import { api, ApiError } from '../lib/api'
+import { dayOf, useFormat } from '../lib/format'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
 import { useLive, useLiveEvents } from '../live/context'
 import { AddItemBar } from '../lists/AddItemBar'
 import { DuePill } from '../lists/DuePill'
+import { FinishSheet } from '../lists/FinishSheet'
 import { ItemRow } from '../lists/ItemRow'
 import { ItemSheet, type ItemChanges } from '../lists/ItemSheet'
 import { ListFormSheet } from '../lists/ListFormSheet'
 import { LivePill } from '../lists/LivePill'
-import { navigateWithDirection } from '../navigation'
+import { navigateWithDirection, setNavDirection } from '../navigation'
 import { ConfirmSheet } from '../receipts/ConfirmSheet'
 
-type Sheet = 'edit' | 'delete' | null
+type Sheet = 'edit' | 'delete' | 'finish' | 'receipt' | null
 
 /** A change shown before the server confirmed it; `ticket` orders the changes of one item. */
 type Pending = { itemId: string; ticket: number; change: (items: ListItem[]) => ListItem[] }
@@ -32,10 +35,12 @@ let nextTempId = 1
  * then saved; if saving fails, the list is loaded again and the error is shown.
  * Changes from the other phone arrive live and are shown under this phone's own
  * unsaved ones, so a reload never undoes a tap that is still being saved.
+ * Zaključi finishes the shopping; a finished list shows what was bought and its receipt.
  */
 export function ListPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { shortDate } = useFormat()
   const { id = '' } = useParams()
   const { user, partner } = useAuth()
   const path = `/lists/${encodeURIComponent(id)}`
@@ -66,6 +71,8 @@ export function ListPage() {
   const [sheet, setSheet] = useState<Sheet>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [finishing, setFinishing] = useState(false)
+  const [finishError, setFinishError] = useState<string | null>(null)
   // The latest request per item: an older answer that arrives late doesn't undo a newer tap.
   const latest = useRef(new Map<string, number>())
 
@@ -73,6 +80,7 @@ export function ListPage() {
   // Also when the list was on screen: the other person may have deleted it.
   const notFound = detail.error?.status === 404
   const readOnly = list?.status !== 'active' || notFound
+  const done = list?.status === 'done' && !notFound
   const together = !!partner && !!live.presence[id]?.includes(partner.id)
 
   const messageFor = (caught: unknown) => {
@@ -189,6 +197,29 @@ export function ListPage() {
     }
   }
 
+  /** Items not bought are removed; with `addReceipt` the + sheet opens for this list. */
+  const finish = async (addReceipt: boolean) => {
+    setFinishing(true)
+    setFinishError(null)
+    try {
+      const answer = await api<{ list: ListDetail }>(`${path}/finish`, { method: 'POST' })
+      setPending([])
+      setServer(answer.list)
+      if (addReceipt) {
+        setSheet('receipt')
+      } else {
+        setSheet(null)
+        back()
+      }
+    } catch (caught) {
+      setFinishError(messageFor(caught))
+      // Finished on the other phone meanwhile: the reload shows it.
+      detail.reload()
+    } finally {
+      setFinishing(false)
+    }
+  }
+
   const toBuy = list?.items.filter((i) => i.checkedAt === null) ?? []
   const inBasket = list?.items.filter((i) => i.checkedAt !== null) ?? []
   // Items not saved yet can't be ticked or edited until the server has them.
@@ -231,16 +262,15 @@ export function ListPage() {
               >
                 <PencilLine size={20} aria-hidden="true" />
               </button>
-              {/* Finishing a list comes in a later step. */}
               <button
                 type="button"
-                disabled
-                className="flex h-11 cursor-not-allowed items-center gap-2 rounded-full bg-card pr-2 pl-4 text-[15px] font-bold text-brand"
+                onClick={() => {
+                  setFinishError(null)
+                  setSheet('finish')
+                }}
+                className="press flex h-11 items-center rounded-full bg-card px-4 text-[15px] font-bold text-brand"
               >
                 {t('lists.finish')}
-                <Chip size="sm" variant="soft">
-                  {t('lists.soon')}
-                </Chip>
               </button>
             </div>
           )}
@@ -278,7 +308,7 @@ export function ListPage() {
                 {list.title}
               </h1>
               <div aria-live="polite" className="flex flex-wrap items-center gap-2 empty:hidden">
-                {list.dueDate && <DuePill dueDate={list.dueDate} withDate />}
+                {list.dueDate && !done && <DuePill dueDate={list.dueDate} withDate />}
                 {!readOnly && (
                   <LivePill status={live.status} together={together} me={user} partner={partner} />
                 )}
@@ -290,13 +320,50 @@ export function ListPage() {
                 {error}
               </p>
             )}
-            {readOnly && (
-              <p className="m-0 rounded-2xl bg-card px-4 py-3.5 text-center text-[15px] text-ink-muted">
-                {t('lists.doneNote')}
-              </p>
+            {done && (
+              <section
+                data-testid="done-panel"
+                className="flex flex-col gap-3 rounded-[20px] bg-card p-4"
+              >
+                <span className="flex items-center gap-2 text-[15px] font-bold text-brand">
+                  <CircleCheck size={18} aria-hidden="true" />
+                  {t('lists.done.finishedOn', {
+                    date: list.finishedAt ? shortDate(dayOf(list.finishedAt)) : '',
+                  })}
+                </span>
+                {list.receiptId ? (
+                  <Link
+                    to={`/receipts/${encodeURIComponent(list.receiptId)}`}
+                    onClick={() => setNavDirection('forward')}
+                    className="press flex h-[52px] items-center gap-3 rounded-2xl bg-page px-4 text-ink no-underline"
+                  >
+                    <ReceiptText size={20} className="shrink-0 text-brand" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+                      {t('lists.done.receiptAdded')}
+                    </span>
+                    <span className="shrink-0 text-[15px] font-bold text-brand">
+                      {t('lists.done.openReceipt')}
+                    </span>
+                    <ChevronRight size={18} className="shrink-0 text-brand" aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSheet('receipt')}
+                    className="press flex h-[52px] items-center justify-center gap-2.5 rounded-2xl bg-brand text-base font-bold text-white"
+                  >
+                    <ReceiptText size={20} aria-hidden="true" />
+                    {t('lists.done.addReceipt')}
+                  </button>
+                )}
+              </section>
             )}
 
-            {list.items.length === 0 ? (
+            {done && list.items.length === 0 ? (
+              <p className="appear m-0 rounded-[20px] bg-card px-4 py-6 text-center text-[15px] text-ink-muted">
+                {t('lists.done.nothingBought')}
+              </p>
+            ) : done ? null : list.items.length === 0 ? (
               <p className="appear m-0 rounded-[20px] bg-card px-4 py-6 text-center text-[15px] text-ink-muted">
                 {t('lists.emptyItems')}
               </p>
@@ -316,7 +383,9 @@ export function ListPage() {
             {inBasket.length > 0 && (
               <>
                 <h2 className="m-0 px-1 pt-0.5 text-[15px] font-bold text-ink-muted">
-                  {t('lists.inBasket', { count: inBasket.length })}
+                  {done
+                    ? t('lists.done.bought', { count: inBasket.length })
+                    : t('lists.inBasket', { count: inBasket.length })}
                 </h2>
                 <ul
                   aria-label={t('lists.basketLabel')}
@@ -371,6 +440,20 @@ export function ListPage() {
           >
             {t('lists.deleteBody', { title: list.title })}
           </ConfirmSheet>
+          <FinishSheet
+            open={sheet === 'finish' && !readOnly}
+            onOpenChange={(open) => setSheet(open ? 'finish' : null)}
+            list={list}
+            me={user}
+            onFinish={(addReceipt) => void finish(addReceipt)}
+            busy={finishing || pending.length > 0}
+            error={finishError}
+          />
+          <AddReceiptSheet
+            open={sheet === 'receipt' && done && !list.receiptId}
+            onOpenChange={(open) => setSheet(open ? 'receipt' : null)}
+            listId={list.id}
+          />
         </>
       )}
     </div>

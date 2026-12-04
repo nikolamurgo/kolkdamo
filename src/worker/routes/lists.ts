@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { sortListItems } from '../../shared/lists'
 import {
@@ -31,6 +31,8 @@ const summaryColumns = {
   // Written out with the table name: Drizzle leaves it off, and a bare `id` would be the item's.
   itemCount: sql<number>`(SELECT count(*) FROM list_items i WHERE i.list_id = lists.id)`,
   checkedCount: sql<number>`(SELECT count(*) FROM list_items i WHERE i.list_id = lists.id AND i.checked_at IS NOT NULL)`,
+  // At most one: receipts.list_id is unique.
+  receiptId: sql<string | null>`(SELECT r.id FROM receipts r WHERE r.list_id = lists.id)`,
 }
 
 const itemColumns = {
@@ -48,6 +50,17 @@ const itemColumns = {
 async function findList(db: Db, id: string) {
   const [row] = await db.select(summaryColumns).from(lists).where(eq(lists.id, id))
   return row as ListSummary | undefined
+}
+
+/** The list with its items, in the order Seznam shows them. */
+async function findDetail(db: Db, id: string): Promise<ListDetail | undefined> {
+  const list = await findList(db, id)
+  if (!list) return undefined
+  const items = (await db
+    .select(itemColumns)
+    .from(listItems)
+    .where(eq(listItems.listId, id))) as ListItem[]
+  return { ...list, items: sortListItems(items) }
 }
 
 async function findItem(db: Db, listId: string, itemId: string) {
@@ -102,16 +115,9 @@ listsApi.post('/', async (c) => {
 })
 
 listsApi.get('/:id', async (c) => {
-  const db = c.var.db
-  const id = c.req.param('id')
-  const list = await findList(db, id)
+  const list = await findDetail(c.var.db, c.req.param('id'))
   if (!list) return apiError(c, 404, 'not_found')
-  const items = (await db
-    .select(itemColumns)
-    .from(listItems)
-    .where(eq(listItems.listId, id))) as ListItem[]
-  const body: ListDetail = { ...list, items: sortListItems(items) }
-  return c.json({ list: body })
+  return c.json({ list })
 })
 
 /** Both people may rename a list or change its due date while it is active. */
@@ -145,6 +151,40 @@ listsApi.patch('/:id', async (c) => {
   if (updated.length === 0) return apiError(c, 409, 'list_done')
   notifyListChanged(c, id)
   return c.json({ list: await findList(db, id) })
+})
+
+/**
+ * Either person finishes the shopping. Items not bought are removed (they no longer matter);
+ * what was in the basket stays as the list's history. A finished list can't change again.
+ */
+listsApi.post('/:id/finish', async (c) => {
+  const db = c.var.db
+  const id = c.req.param('id')
+  const current = await findList(db, id)
+  if (!current) return apiError(c, 404, 'not_found')
+  if (current.status !== 'active') return apiError(c, 409, 'list_done')
+
+  const now = new Date().toISOString()
+  // One transaction: the items are removed only if this request is the one that finished it.
+  const [finished] = await db.batch([
+    db
+      .update(lists)
+      .set({ status: 'done', finishedAt: now })
+      .where(and(eq(lists.id, id), eq(lists.status, 'active')))
+      .returning({ id: lists.id }),
+    db
+      .delete(listItems)
+      .where(
+        and(
+          eq(listItems.listId, id),
+          isNull(listItems.checkedAt),
+          sql`EXISTS (SELECT 1 FROM lists WHERE id = ${id} AND finished_at = ${now})`,
+        ),
+      ),
+  ])
+  if (finished.length === 0) return apiError(c, 409, 'list_done')
+  notifyListChanged(c, id)
+  return c.json({ list: await findDetail(db, id) })
 })
 
 /** Only the person who made it, and only while it is active; its items go with it. */

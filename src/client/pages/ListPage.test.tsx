@@ -54,15 +54,6 @@ describe('Seznam', () => {
     expect(within(basket()).getByText('Bor')).toBeTruthy()
   })
 
-  it('shows Zaključi as coming soon', async () => {
-    const list = lidl()
-    mockApi({ lists: [list] })
-    renderApp(`/lists/${list.id}`)
-    const finish = await screen.findByRole('button', { name: /Zaključi/ })
-    expect(finish).toHaveProperty('disabled', true)
-    expect(finish.textContent).toContain('Kmalu')
-  })
-
   it('moves a ticked item to the basket at once, and back', async () => {
     const list = lidl()
     const { calls } = mockApi({ lists: [list] })
@@ -222,7 +213,7 @@ describe('adding items', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dodaj na seznam' }))
     expect(await screen.findByText('Seznam je že zaključen.')).toBeTruthy()
     // Reloaded: the list is now read-only.
-    expect(await screen.findByText('Seznam je zaključen.')).toBeTruthy()
+    expect(await screen.findByTestId('done-panel')).toBeTruthy()
     expect(screen.queryByLabelText('Nov artikel')).toBeNull()
   })
 })
@@ -412,13 +403,19 @@ describe('other states', () => {
   })
 
   it('shows a finished list without ways to change it', async () => {
-    const list = lidl({ status: 'done', finishedAt: new Date().toISOString() })
+    const list = lidl({
+      status: 'done',
+      finishedAt: new Date().toISOString(),
+      items: [fakeListItem({ name: 'Jajca M', checkedBy: 'B' }, 'B')],
+    })
     mockApi({ lists: [list] })
     renderApp(`/lists/${list.id}`)
-    expect(await screen.findByText('Seznam je zaključen.')).toBeTruthy()
+    expect(await screen.findByTestId('done-panel')).toBeTruthy()
     expect(screen.queryByLabelText('Nov artikel')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Uredi seznam' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Odkljukaj Banane' })).toHaveProperty(
+    expect(screen.queryByRole('button', { name: 'Zaključi' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Kupljeno · 1' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Vrni Jajca M na seznam' })).toHaveProperty(
       'disabled',
       true,
     )

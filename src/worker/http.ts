@@ -14,6 +14,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   receipt_settled: 'The receipt is already settled',
   receipts_changed: 'The selected receipts changed; reload and try again',
   list_done: 'The list is already finished',
+  list_has_receipt: 'This list already has a receipt',
   forbidden: 'Not allowed',
   invalid_credentials: 'Wrong email or password',
   too_many_attempts: 'Too many attempts, try again in 15 minutes',

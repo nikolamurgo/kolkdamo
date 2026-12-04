@@ -265,7 +265,8 @@ export const receipts = sqliteTable(
     index('receipts_status_settled_at_idx').on(t.status, t.settledAt),
     index('receipts_date_idx').on(t.date),
     index('receipts_settlement_id_idx').on(t.settlementId),
-    index('receipts_list_id_idx').on(t.listId),
+    // One receipt per shopping list (NULLs don't clash).
+    uniqueIndex('receipts_list_id_unique').on(t.listId),
   ],
 )
 

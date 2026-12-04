@@ -70,10 +70,20 @@ export const createReceiptSchema = z.object({
   payer: z.enum(USER_IDS),
   totalCents: cents,
   items: z.array(receiptItemSchema).min(1).max(200),
+  /** The finished shopping list this receipt is for ("Zaključi in dodaj račun"). */
+  listId: z
+    .string()
+    .min(1)
+    .max(64)
+    .nullish()
+    .transform((v) => v ?? null),
 })
 export type CreateReceiptInput = z.input<typeof createReceiptSchema>
 
-/** Editing replaces the whole receipt, so it takes the same body as creating one. */
+/**
+ * Editing replaces the whole receipt, so it takes the same body as creating one. The link to
+ * a shopping list is set when the receipt is made and never changes, so `listId` is ignored.
+ */
 export const updateReceiptSchema = createReceiptSchema
 export type UpdateReceiptInput = CreateReceiptInput
 
@@ -100,6 +110,8 @@ export type ReceiptSummary = {
   /** The other person (not the creator) edited it last at `editedAt`. */
   editedBy: UserId | null
   editedAt: string | null
+  /** The shopping list it was added for, if any. */
+  listId: string | null
 }
 
 export type ReceiptItem = {
@@ -113,7 +125,12 @@ export type ReceiptItem = {
 }
 
 /** Podrobnosti računa: the card plus its items. */
-export type ReceiptDetail = ReceiptSummary & { items: ReceiptItem[]; archived: boolean }
+export type ReceiptDetail = ReceiptSummary & {
+  items: ReceiptItem[]
+  archived: boolean
+  /** The title of the list in `listId`. */
+  listTitle: string | null
+}
 
 /** A page of the Poravnani tab. */
 export type ReceiptPage = { receipts: ReceiptSummary[]; nextCursor: string | null }
@@ -226,6 +243,8 @@ export type ListSummary = {
   finishedAt: string | null
   itemCount: number
   checkedCount: number
+  /** The receipt added for this list after it was finished. */
+  receiptId: string | null
 }
 
 export type ListItem = {
@@ -253,6 +272,7 @@ export type ApiErrorCode =
   | 'receipt_settled'
   | 'receipts_changed'
   | 'list_done'
+  | 'list_has_receipt'
   | 'forbidden'
   | 'invalid_credentials'
   | 'too_many_attempts'
