@@ -50,7 +50,8 @@ const failure = (read: Promise<unknown>) =>
 describe('createGemini', () => {
   it('returns the draft and the answer as it came', async () => {
     const text = JSON.stringify(RECEIPT)
-    const { draft, raw } = await gemini(() => answer(text)).read()
+    const { provider, draft, raw } = await gemini(() => answer(text)).read()
+    expect(provider).toBe('gemini:test-model')
     expect(raw).toBe(text)
     expect(draft).toEqual({
       store: 'Trgovina',

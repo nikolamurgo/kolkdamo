@@ -30,6 +30,7 @@ const answerSchema = z.object({
 
 export function createGemini(options: GeminiOptions): OcrProvider {
   const { apiKey, model, timeoutMs = TIMEOUT_MS } = options
+  const name = `gemini:${model}`
   const send = options.fetch ?? ((input, init) => fetch(input, init))
 
   async function read(image: Uint8Array, mimeType: string): Promise<OcrResult> {
@@ -70,10 +71,10 @@ export function createGemini(options: GeminiOptions): OcrProvider {
       const where = printed.error.issues[0]?.path.join('.') || 'the answer'
       throw new OcrError('bad_answer', `Gemini's answer has the wrong shape at ${where}`)
     }
-    return { draft: toDraft(printed.data), raw }
+    return { provider: name, draft: toDraft(printed.data), raw }
   }
 
-  return { name: `gemini:${model}`, read }
+  return { name, read }
 }
 
 function httpError(status: number, body: string): OcrError {

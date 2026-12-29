@@ -8,6 +8,8 @@ export interface OcrProvider {
 }
 
 export interface OcrResult {
+  /** The name of the provider that read the photo. */
+  provider: string
   draft: ReceiptDraft
   /** The service's answer as it came (JSON text), kept for finding out what went wrong. */
   raw: string
