@@ -74,6 +74,9 @@ describe('createGemini', () => {
     expect(body.model).toBe('test-model')
     expect(body.store).toBe(false)
     expect(body.response_format).toMatchObject({ mime_type: 'application/json' })
+    // Gemini refuses a schema with many limits.
+    expect(JSON.stringify(body.response_format.schema)).not.toMatch(/minimum|maximum|maxItems/i)
+    expect(body.response_format.schema.required).toContain('student_voucher_cents')
     const photo = body.input[1]
     expect(photo.mime_type).toBe('image/jpeg')
     expect(Uint8Array.from(atob(photo.data), (c) => c.charCodeAt(0))).toEqual(image)

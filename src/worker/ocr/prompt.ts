@@ -36,6 +36,16 @@ Leave out everything else: tax tables (DDV, Osnova, Neto, Bruto), ZOI, EOR, card
 
 export const REQUEST = 'Read this receipt.'
 
+/** Gemini refuses a schema with many limits, so these are checked only on the answer. */
+const LIMITS = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'maxItems'])
+
 /** The shape the answer must have, as JSON Schema. */
-export const ANSWER_SCHEMA: Record<string, unknown> = z.toJSONSchema(printedReceiptSchema)
-delete ANSWER_SCHEMA.$schema
+export const ANSWER_SCHEMA = withoutLimits(z.toJSONSchema(printedReceiptSchema))
+
+function withoutLimits(schema: object): Record<string, unknown> {
+  return JSON.parse(
+    JSON.stringify(schema, (key, value: unknown) =>
+      LIMITS.has(key) || key === '$schema' ? undefined : value,
+    ),
+  ) as Record<string, unknown>
+}
