@@ -40,7 +40,9 @@ describe('Seznam', () => {
     mockApi({ lists: [list] })
     renderApp(`/lists/${list.id}`)
     expect(await screen.findByRole('heading', { level: 1, name: 'Lidl nakup' })).toBeTruthy()
-    expect(screen.getByTestId('due-pill').textContent).toMatch(/^Rok: jutri · \w+, \d+\. \d+\.$/)
+    expect(screen.getByTestId('due-pill').textContent).toMatch(
+      /^Rok: jutri · \p{L}+, \d+\. \d+\.$/u,
+    )
 
     expect(names(toBuy())).toEqual(['Mleko 3,5%', 'Banane', 'Toaletni papir'])
     expect(within(toBuy()).getByText('2 kos')).toBeTruthy()
