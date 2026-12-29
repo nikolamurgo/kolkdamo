@@ -21,7 +21,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "user:create": "node scripts/create-user.ts",
     "user:reset-password": "node scripts/reset-password.ts",
-    "user:set-grammar": "node scripts/set-grammar.ts"
+    "user:set-grammar": "node scripts/set-grammar.ts",
+    "ocr:compare": "node --env-file-if-exists=.dev.vars scripts/ocr-compare.ts"
   },
   "engines": {
     "node": ">=22"
