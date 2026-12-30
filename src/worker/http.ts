@@ -18,6 +18,8 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   forbidden: 'Not allowed',
   photo_too_large: 'The photo is larger than 2 MB',
   photo_type: 'Only JPEG photos are accepted',
+  ocr_unavailable: 'Receipts cannot be read right now',
+  ocr_unreadable: 'The receipt could not be read',
   invalid_credentials: 'Wrong email or password',
   too_many_attempts: 'Too many attempts, try again in 15 minutes',
   unauthorized: 'Sign in required',

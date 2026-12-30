@@ -15,7 +15,8 @@ export default defineConfig({
             main: './test/worker-entry.ts',
             wrangler: { configPath: './wrangler.jsonc' },
             miniflare: {
-              bindings: { TEST_MIGRATIONS: migrations },
+              // A made-up key, so a test can never use the real one from .dev.vars.
+              bindings: { TEST_MIGRATIONS: migrations, GEMINI_API_KEY: 'test-key' },
               // The live room lives in the kolkdamo-rooms Worker; in tests it runs here.
               durableObjects: { ROOMS: { className: 'ListsRoom', useSQLite: true } },
             },

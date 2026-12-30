@@ -10,6 +10,7 @@ import {
 } from './lists'
 import { photoKeySchema } from './photos'
 import { MAX_AMOUNT_CENTS, OWNERS, type BalanceDirection, type Owner } from './money'
+import type { ReceiptDraft } from './receipt-draft'
 import { USER_IDS, type Gender, type UserId } from './users'
 
 export const loginSchema = z.object({
@@ -57,9 +58,12 @@ export const receiptItemSchema = z.object({
   owner: z.enum(OWNERS),
 })
 
+/** The most items one receipt can have. */
+export const MAX_ITEMS = 200
+
 export const createReceiptSchema = z.object({
-  /** Photo receipts arrive with OCR (Session 14). */
-  source: z.literal('manual'),
+  /** `photo`: read from its photo and reviewed. `manual`: one amount typed in. */
+  source: z.enum(['photo', 'manual']),
   store: z.string().trim().min(1).max(60),
   description: z
     .string()
@@ -70,7 +74,7 @@ export const createReceiptSchema = z.object({
   date: pastDateSchema,
   payer: z.enum(USER_IDS),
   totalCents: cents,
-  items: z.array(receiptItemSchema).min(1).max(200),
+  items: z.array(receiptItemSchema).min(1).max(MAX_ITEMS),
   /** The finished shopping list this receipt is for ("Zaključi in dodaj račun"). */
   listId: z
     .string()
@@ -83,6 +87,11 @@ export const createReceiptSchema = z.object({
    * null removes it and a new key replaces it.
    */
   photoKey: photoKeySchema.nullable().optional(),
+  /** Which reader read the photo, as POST /ocr returned it. Kept only for photo receipts. */
+  ocrProvider: z
+    .string()
+    .regex(/^[\w.:/-]{1,80}$/)
+    .optional(),
 })
 export type CreateReceiptInput = z.input<typeof createReceiptSchema>
 
@@ -92,6 +101,10 @@ export type CreateReceiptInput = z.input<typeof createReceiptSchema>
  */
 export const updateReceiptSchema = createReceiptSchema
 export type UpdateReceiptInput = CreateReceiptInput
+
+/** POST /ocr: the uploaded photo to read. */
+export const readReceiptSchema = z.object({ photoKey: photoKeySchema })
+export type ReadReceiptResult = { draft: ReceiptDraft; provider: string }
 
 export const receiptStatusSchema = z.enum(['open', 'settled'])
 export type ReceiptStatus = z.infer<typeof receiptStatusSchema>
@@ -284,6 +297,8 @@ export type ApiErrorCode =
   | 'forbidden'
   | 'photo_too_large'
   | 'photo_type'
+  | 'ocr_unavailable'
+  | 'ocr_unreadable'
   | 'invalid_credentials'
   | 'too_many_attempts'
   | 'unauthorized'

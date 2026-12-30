@@ -13,7 +13,17 @@ export interface ReceiptDraft {
   /** What was really paid: the printed total minus student meal vouchers. */
   totalCents: number | null
   items: DraftItem[]
+  /** Discounts larger than their item, so not taken off. They must be fixed before saving. */
+  skippedDiscounts: SkippedDiscount[]
   warnings: DraftWarning[]
+}
+
+export interface SkippedDiscount {
+  name: string
+  /** As a positive number. */
+  cents: number
+  /** Index in `items` of the item it was printed under. */
+  item: number
 }
 
 export interface DraftItem {
@@ -81,6 +91,11 @@ export function toDraft(printed: PrintedReceipt, today = todayIso()): ReceiptDra
     })),
   )
   if (problems.length > 0) warnings.add('discount_exceeds_item')
+  const skippedDiscounts = problems.map(({ line, item }) => ({
+    name: clean(printed.lines[line]!.name, MAX_NAME) ?? '?',
+    cents: -printed.lines[line]!.amount_cents,
+    item,
+  }))
 
   const vouchers = printed.student_voucher_cents.filter((cents) => cents > 0)
   const quantities = attached.map((item) => printed.lines[item.lines[0]!]!.quantity)
@@ -106,7 +121,7 @@ export function toDraft(printed: PrintedReceipt, today = todayIso()): ReceiptDra
     if (sumDifference(sum, totalCents) !== 0) warnings.add('sum_mismatch')
   }
 
-  return { store, date, totalCents, items, warnings: [...warnings] }
+  return { store, date, totalCents, items, skippedDiscounts, warnings: [...warnings] }
 }
 
 /**

@@ -58,6 +58,7 @@ describe('createGemini', () => {
       date: '2026-12-21',
       totalCents: 160,
       items: [{ name: 'Kumare', quantityText: '2 x 0,89', priceCents: 160, discountCents: 18 }],
+      skippedDiscounts: [],
       warnings: [],
     })
   })
