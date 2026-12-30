@@ -1,33 +1,34 @@
-import { Chip, Drawer } from '@heroui/react'
+import { Drawer } from '@heroui/react'
 import { Camera, Image, PencilLine, Plus, type LucideIcon } from 'lucide-react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { navigateWithDirection } from '../navigation'
+import { useScan, type PhotoSource } from '../scan/context'
+import { PhotoPicker, type PhotoPickerHandle } from '../scan/PhotoPicker'
 
 type Option = {
   icon: LucideIcon
   titleKey: string
   hintKey: string
   primary?: boolean
-  /** Where the option leads; options without one are not built yet. */
-  to?: string
+  /** A photo is picked first; the manual form opens at once. */
+  opens: PhotoSource | 'manual'
 }
 
 const OPTIONS: Option[] = [
-  { icon: Camera, titleKey: 'add.photo', hintKey: 'add.photoHint', primary: true },
-  { icon: Image, titleKey: 'add.attach', hintKey: 'add.attachHint' },
   {
-    icon: PencilLine,
-    titleKey: 'add.manual',
-    hintKey: 'add.manualHint',
-    to: '/receipts/new/manual',
+    icon: Camera,
+    titleKey: 'add.photo',
+    hintKey: 'add.photoHint',
+    primary: true,
+    opens: 'camera',
   },
+  { icon: Image, titleKey: 'add.attach', hintKey: 'add.attachHint', opens: 'library' },
+  { icon: PencilLine, titleKey: 'add.manual', hintKey: 'add.manualHint', opens: 'manual' },
 ]
 
-/**
- * The round "+" button and the bottom sheet with the three ways to add a receipt.
- * Options whose feature isn't built yet are disabled with a "Kmalu" chip.
- */
+/** The round "+" button and the bottom sheet with the three ways to add a receipt. */
 export function AddSheet() {
   const { t } = useTranslation()
   return (
@@ -63,7 +64,14 @@ export function AddReceiptSheet({
 function AddOptions({ listId }: { listId?: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const withList = (to: string) => (listId ? `${to}?list=${encodeURIComponent(listId)}` : to)
+  const { start } = useScan()
+  const picker = useRef<PhotoPickerHandle>(null)
+  const open = (to: string) =>
+    navigateWithDirection(
+      navigate,
+      listId ? `${to}?list=${encodeURIComponent(listId)}` : to,
+      'forward',
+    )
 
   return (
     <Drawer.Backdrop>
@@ -72,23 +80,31 @@ function AddOptions({ listId }: { listId?: string }) {
           {({ close }) => (
             <>
               <Drawer.Handle />
+              <PhotoPicker
+                ref={picker}
+                onPick={(file, source) => {
+                  start(file, source)
+                  close()
+                  open('/receipts/new/scan')
+                }}
+              />
               <Drawer.Header>
                 <Drawer.Heading className="text-[22px] font-extrabold tracking-tight">
                   {t('add.title')}
                 </Drawer.Heading>
               </Drawer.Header>
               <Drawer.Body className="flex flex-col gap-2">
-                {OPTIONS.map(({ icon: Icon, titleKey, hintKey, primary, to }) => (
+                {OPTIONS.map(({ icon: Icon, titleKey, hintKey, primary, opens }) => (
                   <button
                     key={titleKey}
                     type="button"
-                    disabled={!to}
                     onClick={() => {
-                      if (!to) return
+                      // The sheet stays open under the camera, in case it is cancelled.
+                      if (opens !== 'manual') return picker.current?.open(opens)
                       close()
-                      navigateWithDirection(navigate, withList(to), 'forward')
+                      open('/receipts/new/manual')
                     }}
-                    className="press flex w-full items-center gap-3.5 rounded-[18px] bg-page p-3.5 text-left text-ink disabled:cursor-not-allowed"
+                    className="press flex w-full items-center gap-3.5 rounded-[18px] bg-page p-3.5 text-left text-ink"
                   >
                     <span
                       className={[
@@ -102,11 +118,6 @@ function AddOptions({ listId }: { listId?: string }) {
                       <span className="text-[17px] font-bold">{t(titleKey)}</span>
                       <span className="text-sm text-ink-muted">{t(hintKey)}</span>
                     </span>
-                    {!to && (
-                      <Chip size="sm" variant="soft">
-                        {t('add.soon')}
-                      </Chip>
-                    )}
                   </button>
                 ))}
               </Drawer.Body>

@@ -145,6 +145,23 @@ body {
   }
 }
 
+/* The green bar that moves over the photo while it is being read. */
+.scan-line {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 46px;
+  border-top: 2px solid var(--color-mint-strong);
+  background: rgb(52 211 153 / 0.16);
+  animation: kd-scan 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes kd-scan {
+  to {
+    top: calc(100% - 46px);
+  }
+}
+
 /* The pill slides between tabs; its stretch is a Web Animation in TabBar. */
 .tab-indicator {
   transition: transform 460ms var(--ease-spring);
@@ -294,7 +311,8 @@ html[data-vt='manual']::view-transition-group(screen) {
     transition: none;
   }
   .balance-animated .balance-swap,
-  .appear {
+  .appear,
+  .scan-line {
     animation: none;
   }
   ::view-transition-group(*),

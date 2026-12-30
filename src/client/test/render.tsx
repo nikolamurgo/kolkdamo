@@ -18,6 +18,7 @@ import type {
   ReceiptSummary,
   SettleUpInput,
 } from '../../shared/schemas'
+import type { ReceiptDraft } from '../../shared/receipt-draft'
 import { AuthProvider } from '../auth/AuthProvider'
 import { initI18n } from '../i18n'
 import { routes } from '../routes'
@@ -41,6 +42,20 @@ function partnerOf(user: AuthUser): Person {
   return TEST_PARTNER
 }
 
+/** A receipt that was read well: the items add up to the total. */
+export const FAKE_DRAFT: ReceiptDraft = {
+  store: 'Lidl',
+  date: '2026-11-29',
+  totalCents: 847,
+  items: [
+    { name: 'Mleko', quantityText: '2 x 1,19', priceCents: 238, discountCents: 0 },
+    { name: 'Šampon', quantityText: null, priceCents: 249, discountCents: 0 },
+    { name: 'Jajca', quantityText: null, priceCents: 360, discountCents: 50 },
+  ],
+  skippedDiscounts: [],
+  warnings: [],
+}
+
 type FakeResponse = { status: number; body?: unknown }
 /** Return undefined to fall through to the default answers. */
 type Handler = (req: {
@@ -59,6 +74,8 @@ export function mockApi(
     handler?: Handler
     receipts?: ReceiptSummary[]
     lists?: ListDetail[]
+    /** What POST /ocr reads from any photo. */
+    draft?: ReceiptDraft
   } = {},
 ) {
   let user = options.user === undefined ? TEST_USER : options.user
@@ -89,6 +106,9 @@ export function mockApi(
       const photoKey = `receipts/00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}.jpg`
       uploads.push(photoKey)
       return { status: 201, body: { photoKey } }
+    }
+    if (path === '/api/ocr' && method === 'POST') {
+      return { status: 200, body: { draft: options.draft ?? FAKE_DRAFT, provider: 'gemini:test' } }
     }
     if (path === '/api/receipts' && method === 'POST') {
       // Same rules as the server: only a finished list, and one receipt per list.
@@ -417,7 +437,7 @@ export function fakeReceipt(input: CreateReceiptInput, createdBy: AuthUser['id']
   const split = splitReceipt(input.payer, input.items)
   return {
     id: `r${nextId++}`,
-    source: 'manual',
+    source: input.source,
     store: input.store,
     description: input.description ?? null,
     date: input.date,

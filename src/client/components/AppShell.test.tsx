@@ -66,15 +66,13 @@ describe('app shell', () => {
     await act(() => setLanguage('sl'))
   })
 
-  it('opens the add sheet; only the manual expense works so far', async () => {
+  it('opens the add sheet with the three ways to add a receipt', async () => {
     const { router } = renderApp('/')
     fireEvent.click(await screen.findByRole('button', { name: 'Dodaj račun' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Dodaj račun' })).toBeTruthy()
     for (const name of [/Fotografiraj račun/, /Priloži fotografijo/]) {
-      const option = within(dialog).getByRole('button', { name })
-      expect((option as HTMLButtonElement).disabled).toBe(true)
-      expect(option.textContent).toContain('Kmalu')
+      expect(within(dialog).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false)
     }
     const manual = within(dialog).getByRole('button', { name: /Vnesi brez računa/ })
     expect((manual as HTMLButtonElement).disabled).toBe(false)
