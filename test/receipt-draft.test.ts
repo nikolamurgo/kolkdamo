@@ -37,6 +37,7 @@ describe('toDraft', () => {
         { name: 'Mleko', quantityText: null, priceCents: 100, discountCents: 0 },
         { name: 'Kruh', quantityText: null, priceCents: 200, discountCents: 0 },
       ],
+      skippedDiscounts: [],
       warnings: [],
     })
   })
@@ -101,6 +102,7 @@ describe('toDraft', () => {
     expect(draft.items).toHaveLength(1)
     expect(draft.items[0]!.priceCents).toBe(100)
     expect(draft.warnings).toEqual(['discount_exceeds_item'])
+    expect(draft.skippedDiscounts).toEqual([{ name: 'Popust', cents: 120, item: 0 }])
   })
 
   it('warns about everything that is missing', () => {
@@ -113,6 +115,7 @@ describe('toDraft', () => {
       date: null,
       totalCents: null,
       items: [],
+      skippedDiscounts: [],
       warnings: ['store_missing', 'date_missing', 'total_missing', 'no_items'],
     })
   })

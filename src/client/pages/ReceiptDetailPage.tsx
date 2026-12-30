@@ -78,7 +78,7 @@ export function ReceiptDetailPage() {
       navigateWithDirection(navigate, '/', 'back', { replace: true })
     })
 
-  const canEdit = receipt?.status === 'open' && receipt.source === 'manual'
+  const canEdit = receipt?.status === 'open'
 
   return (
     <div className="min-h-dvh bg-page">

@@ -40,7 +40,7 @@ export function ListFormSheet({
     <Drawer isOpen={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <Drawer.Backdrop isDismissable={!busy}>
         <Drawer.Content placement="bottom">
-          <Drawer.Dialog className="pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
+          <Drawer.Dialog className="sheet">
             <Drawer.Handle />
             <Drawer.Header>
               <Drawer.Heading className="text-[22px] font-extrabold tracking-tight">
@@ -194,7 +194,7 @@ function ListForm({
             type="button"
             disabled={busy}
             onClick={onDelete}
-            className="press flex h-[50px] w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-due-text disabled:opacity-50"
+            className="press flex h-[50px] keyboard:hidden w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-due-text disabled:opacity-50"
           >
             <Trash2 size={18} aria-hidden="true" />
             {t('lists.deleteList')}
@@ -204,7 +204,7 @@ function ListForm({
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="press h-[50px] w-full rounded-2xl text-base font-bold text-brand disabled:opacity-50"
+          className="press h-[50px] keyboard:hidden w-full rounded-2xl text-base font-bold text-brand disabled:opacity-50"
         >
           {t('lists.cancel')}
         </button>

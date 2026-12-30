@@ -1,81 +1,43 @@
 import { ChevronLeft, ListChecks } from 'lucide-react'
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { todayIso } from '../../shared/dates'
 import { parseAmount, splitReceipt, type Owner } from '../../shared/money'
-import type { CreateReceiptInput, ListDetail, Person, ReceiptDetail } from '../../shared/schemas'
+import type { CreateReceiptInput, ListDetail, Person } from '../../shared/schemas'
 import type { UserId } from '../../shared/users'
 import { useAuth } from '../auth/context'
 import { api, ApiError } from '../lib/api'
 import { useFormat } from '../lib/format'
-import { receiptPhotoUrl } from '../lib/photo'
 import { dativeOf, PERSON_CLASSES } from '../lib/people'
 import { useApiData } from '../lib/useApiData'
 import { useBack } from '../lib/useBack'
 import { navigateWithDirection } from '../navigation'
 import { DateField } from '../receipts/DateField'
+import { Card, Choice, ChoiceOption, FieldError } from '../receipts/form'
 import { PhotoField, type PhotoState } from '../receipts/PhotoField'
-import { SegmentPill } from '../components/SegmentPill'
 import { inputClass } from '../lib/fields'
+import { useScan } from '../scan/context'
 
 const SHARED_CLASS = 'bg-shared'
 
 /**
  * "Strošek brez računa": an expense without a receipt. It is saved as a receipt
  * with one item, so settling and statistics treat it like any other. With `?list=`
- * it is the receipt of that finished shopping list ("Zaključi in dodaj račun").
+ * it is the receipt of that finished shopping list ("Zaključi in dodaj račun"), and with
+ * `?photo=scan` it gets the photo that could not be read.
  */
 export function ManualExpensePage() {
   const [params] = useSearchParams()
-  return <ExpenseForm listId={params.get('list') || undefined} />
-}
-
-/** The same form, filled in from an open manual receipt; saving replaces it. */
-export function EditExpensePage() {
-  const { t } = useTranslation()
-  const { id = '' } = useParams()
-  const back = useBack(`/receipts/${encodeURIComponent(id)}`)
-  const { lang } = useFormat()
-  const detail = useApiData<{ receipt: ReceiptDetail }>(`/receipts/${encodeURIComponent(id)}`)
-  const receipt = detail.data?.receipt
-
-  if (detail.error && !receipt) {
-    return (
-      <FullScreenMessage
-        message={t(detail.error.status === 404 ? 'detail.notFoundTitle' : 'detail.loadError')}
-        onBack={back}
-      />
-    )
-  }
-  if (!receipt) return <div aria-busy="true" className="min-h-dvh bg-page" />
-  const [item] = receipt.items
-  if (receipt.status !== 'open' || receipt.source !== 'manual' || !item) {
-    return <FullScreenMessage message={t('manual.errors.settled')} onBack={back} />
-  }
   return (
     <ExpenseForm
-      receiptId={receipt.id}
-      initial={{
-        amountText: amountInputText(receipt.totalCents, lang),
-        store: receipt.store,
-        description: receipt.description ?? '',
-        date: receipt.date,
-        payer: receipt.payer,
-        owner: item.owner,
-        photoUrl: receipt.photoKey ? receiptPhotoUrl(receipt.id, receipt.photoKey) : null,
-      }}
+      listId={params.get('list') || undefined}
+      withScan={params.get('photo') === 'scan'}
     />
   )
 }
 
-/** 1240 → "12,40" (sl) or "12.40" (en), as a person would type it. */
-function amountInputText(cents: number, lang: 'sl' | 'en'): string {
-  const text = (cents / 100).toFixed(2)
-  return lang === 'sl' ? text.replace('.', ',') : text
-}
-
-type FormValues = {
+export type ExpenseValues = {
   amountText: string
   store: string
   description: string
@@ -86,14 +48,18 @@ type FormValues = {
   photoUrl: string | null
 }
 
-function ExpenseForm({
+/** The form for a new expense, and for editing one; saving an edit replaces it. */
+export function ExpenseForm({
   receiptId,
   initial,
   listId,
+  withScan = false,
 }: {
   receiptId?: string
-  initial?: FormValues
+  initial?: ExpenseValues
   listId?: string
+  /** Attach the photo from Branje računa. */
+  withScan?: boolean
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -121,8 +87,14 @@ function ExpenseForm({
   const [payer, setPayer] = useState<UserId>(initial?.payer ?? user?.id ?? 'A')
   const [owner, setOwner] = useState<Owner>(initial?.owner ?? 'S')
   const hadPhoto = Boolean(initial?.photoUrl)
+  const { scan, clear: clearScan } = useScan()
+  const [scanned] = useState(withScan ? scan : null)
   const [photo, setPhoto] = useState<PhotoState>(
-    initial?.photoUrl ? { state: 'saved', url: initial.photoUrl } : { state: 'none' },
+    initial?.photoUrl
+      ? { state: 'saved', url: initial.photoUrl }
+      : scanned?.photoKey && scanned.url
+        ? { state: 'scanned', url: scanned.url, key: scanned.photoKey }
+        : { state: 'none' },
   )
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -156,7 +128,11 @@ function ExpenseForm({
     const what = description.trim()
     // A new photo sends its key; a removed one sends null; an unchanged one is left out.
     const photoKey =
-      photo.state === 'ready' ? photo.key : photo.state === 'none' && hadPhoto ? null : undefined
+      photo.state === 'ready' || photo.state === 'scanned'
+        ? photo.key
+        : photo.state === 'none' && hadPhoto
+          ? null
+          : undefined
     const body: CreateReceiptInput = {
       source: 'manual',
       store: store.trim(),
@@ -175,6 +151,7 @@ function ExpenseForm({
         back()
       } else {
         await api('/receipts', { method: 'POST', body })
+        if (scanned) clearScan()
         navigateWithDirection(navigate, '/', 'back', { replace: true })
       }
     } catch (error) {
@@ -373,6 +350,8 @@ function ExpenseForm({
 
         <PhotoField
           value={photo}
+          // The photo from Branje računa may not have been uploaded there yet.
+          initialFile={scanned && !scanned.photoKey ? scanned.file : undefined}
           onChange={(next) => {
             setPhoto(next)
             if (next.state !== 'failed') setSaveError(null)
@@ -406,95 +385,5 @@ function ExpenseForm({
         </div>
       </form>
     </div>
-  )
-}
-
-function FullScreenMessage({ message, onBack }: { message: string; onBack: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <div className="pt-safe px-safe flex min-h-dvh flex-col items-center justify-center gap-4 bg-page text-center">
-      <p role="alert" className="m-0 max-w-[320px] text-[15px] text-ink-muted">
-        {message}
-      </p>
-      <button
-        type="button"
-        onClick={onBack}
-        className="press h-11 rounded-2xl bg-brand px-5 text-[15px] font-bold text-white"
-      >
-        {t('manual.back')}
-      </button>
-    </div>
-  )
-}
-
-function Card({ children, gap = 'gap-2' }: { children: ReactNode; gap?: string }) {
-  return <section className={`flex flex-col rounded-[20px] bg-card p-4 ${gap}`}>{children}</section>
-}
-
-function FieldError({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} className="appear m-0 text-sm font-semibold text-due-text">
-      {children}
-    </p>
-  )
-}
-
-function Choice({
-  legend,
-  columns,
-  selected,
-  selectedClass,
-  children,
-}: {
-  legend: string
-  columns: number
-  /** Index of the checked option, for the sliding pill. */
-  selected: number
-  selectedClass: string
-  children: ReactNode
-}) {
-  return (
-    <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-      <legend className="mb-2 p-0 text-sm font-bold text-shared">{legend}</legend>
-      <div
-        className="relative grid gap-1 rounded-[14px] bg-page p-1"
-        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-      >
-        <SegmentPill count={columns} index={selected} className={selectedClass} />
-        {children}
-      </div>
-    </fieldset>
-  )
-}
-
-/** A segmented-control option: a real radio button under a styled label. */
-function ChoiceOption({
-  name,
-  checked,
-  onChange,
-  children,
-}: {
-  name: string
-  checked: boolean
-  onChange: () => void
-  children: ReactNode
-}) {
-  return (
-    <label
-      data-checked={checked || undefined}
-      className={[
-        'relative flex h-11 cursor-pointer items-center justify-center truncate rounded-[11px] px-2 text-[15px] font-bold transition-colors duration-300 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink',
-        checked ? 'text-white' : 'text-ink-muted',
-      ].join(' ')}
-    >
-      <input
-        type="radio"
-        name={name}
-        checked={checked}
-        onChange={onChange}
-        className="absolute inset-0 m-0 cursor-pointer opacity-0"
-      />
-      {children}
-    </label>
   )
 }

@@ -23,6 +23,7 @@ function draft(items: Item[] = EXPECTED.items, extra: Partial<ReceiptDraft> = {}
     date: '2026-12-21',
     totalCents: 600,
     items: items.map((item) => ({ ...item, quantityText: null, discountCents: 0 })),
+    skippedDiscounts: [],
     warnings: [],
     ...extra,
   }

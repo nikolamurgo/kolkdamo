@@ -4,6 +4,7 @@ import { requireAuth, sameOrigin, withDb } from './middleware'
 import { liveApi } from './live'
 import { auth } from './routes/auth'
 import { listsApi } from './routes/lists'
+import { ocrApi } from './routes/ocr'
 import { balanceApi, receiptsApi, storesApi } from './routes/receipts'
 import { settlementsApi } from './routes/settlements'
 import { uploadsApi } from './routes/uploads'
@@ -21,6 +22,7 @@ app.route('/balance', balanceApi)
 app.route('/stores', storesApi)
 app.route('/settlements', settlementsApi)
 app.route('/uploads', uploadsApi)
+app.route('/ocr', ocrApi)
 // Before /lists, so `live` isn't read as a list id.
 app.route('/lists/live', liveApi)
 app.route('/lists', listsApi)
