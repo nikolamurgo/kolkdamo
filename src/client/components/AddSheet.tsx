@@ -76,7 +76,7 @@ function AddOptions({ listId }: { listId?: string }) {
   return (
     <Drawer.Backdrop>
       <Drawer.Content placement="bottom">
-        <Drawer.Dialog className="pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
+        <Drawer.Dialog className="sheet">
           {({ close }) => (
             <>
               <Drawer.Handle />

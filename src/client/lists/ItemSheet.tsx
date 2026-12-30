@@ -33,7 +33,7 @@ export function ItemSheet({
     <Drawer isOpen={item !== null} onOpenChange={onOpenChange}>
       <Drawer.Backdrop>
         <Drawer.Content placement="bottom">
-          <Drawer.Dialog className="pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
+          <Drawer.Dialog className="sheet">
             <Drawer.Handle />
             <Drawer.Header>
               <Drawer.Heading className="text-[22px] font-extrabold tracking-tight">
@@ -136,7 +136,7 @@ function ItemForm({
         <button
           type="button"
           onClick={onDelete}
-          className="press flex h-[50px] w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-due-text"
+          className="press flex h-[50px] keyboard:hidden w-full items-center justify-center gap-2 rounded-2xl text-base font-bold text-due-text"
         >
           <Trash2 size={18} aria-hidden="true" />
           {t('lists.deleteItem')}
@@ -144,7 +144,7 @@ function ItemForm({
         <button
           type="button"
           onClick={onCancel}
-          className="press h-[50px] w-full rounded-2xl text-base font-bold text-brand"
+          className="press h-[50px] keyboard:hidden w-full rounded-2xl text-base font-bold text-brand"
         >
           {t('lists.cancel')}
         </button>

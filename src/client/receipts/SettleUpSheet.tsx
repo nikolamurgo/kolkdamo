@@ -110,7 +110,7 @@ export function SettleUpSheet({
     <Drawer isOpen={open} onOpenChange={close}>
       <Drawer.Backdrop isDismissable={!busy}>
         <Drawer.Content placement="bottom">
-          <Drawer.Dialog className="pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
+          <Drawer.Dialog className="sheet">
             <Drawer.Handle />
             <Drawer.Header>
               <Drawer.Heading className="text-[22px] font-extrabold tracking-tight">
