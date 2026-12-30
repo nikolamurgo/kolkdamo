@@ -124,7 +124,7 @@ describe('POST /api/receipts (manual expense)', () => {
     ['a date with a time', expense({ date: `${TODAY}T10:00` })],
     ['an unknown payer', { ...expense(), payer: 'C' }],
     ['an unknown owner', expense({ owner: 'N' as 'S' })],
-    ['a photo source', { ...expense(), source: 'photo' }],
+    ['a photo receipt without a photo', { ...expense(), source: 'photo' }],
     ['no items', { ...expense(), items: [] }],
     [
       'two items',

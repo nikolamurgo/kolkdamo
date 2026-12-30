@@ -43,6 +43,12 @@ export function formatWeekdayDate(isoDate: string, lang: Language): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** 1240 → "12,40" (sl) or "12.40" (en), as a person would type it. */
+export function amountText(cents: number, lang: Language): string {
+  const text = (cents / 100).toFixed(2)
+  return lang === 'sl' ? text.replace('.', ',') : text
+}
+
 /** The calendar day (in Ljubljana) of a stored timestamp such as `settled_at`. */
 export function dayOf(timestamp: string): string {
   return todayIso(new Date(timestamp))

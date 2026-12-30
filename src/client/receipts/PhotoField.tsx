@@ -1,5 +1,5 @@
 import { Image, LoaderCircle, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { compressPhoto, PhotoError, uploadPhoto, type PhotoProblem } from '../lib/photo'
@@ -9,6 +9,8 @@ export type PhotoState =
   | { state: 'none' }
   /** The photo the receipt already has, unchanged. */
   | { state: 'saved'; url: string }
+  /** Already uploaded by Branje računa, which also owns its preview. */
+  | { state: 'scanned'; url: string; key: string }
   | { state: 'uploading'; preview: string | null }
   | { state: 'ready'; preview: string; key: string }
   | { state: 'failed'; preview: string | null; file: Blob; problem: PhotoProblem }
@@ -26,9 +28,12 @@ const PROBLEM_TEXT: Record<PhotoProblem, string> = {
  */
 export function PhotoField({
   value,
+  initialFile,
   onChange,
 }: {
   value: PhotoState
+  /** Attached at once when the form opens. */
+  initialFile?: Blob
   onChange: (next: PhotoState) => void
 }) {
   const { t } = useTranslation()
@@ -60,6 +65,11 @@ export function PhotoField({
       onChange({ state: 'failed', preview: shown, file, problem })
     }
   }
+
+  const attachInitial = useEffectEvent(() => {
+    if (initialFile) void attach(initialFile)
+  })
+  useEffect(() => attachInitial(), [])
 
   const pick = () => input.current?.click()
   const remove = () => {
@@ -102,7 +112,7 @@ export function PhotoField({
     )
   }
 
-  const src = value.state === 'saved' ? value.url : value.preview
+  const src = 'url' in value ? value.url : value.preview
   const uploading = value.state === 'uploading'
   const failed = value.state === 'failed'
 

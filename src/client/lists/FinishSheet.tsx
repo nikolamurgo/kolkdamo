@@ -38,7 +38,7 @@ export function FinishSheet({
     <Drawer isOpen={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <Drawer.Backdrop isDismissable={!busy}>
         <Drawer.Content placement="bottom">
-          <Drawer.Dialog className="pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
+          <Drawer.Dialog className="sheet">
             <Drawer.Handle />
             <Drawer.Header className="flex flex-col gap-1.5">
               <Drawer.Heading className="text-[22px] font-extrabold tracking-tight text-balance break-words">

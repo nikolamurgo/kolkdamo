@@ -47,21 +47,36 @@ async function readReceiptBody(c: Context<AppEnv>) {
   const input = parsed.data
   // A manual expense is one positive item whose price is the amount.
   const [only] = input.items
-  if (input.items.length !== 1 || only!.priceCents <= 0 || input.totalCents !== only!.priceCents) {
+  if (input.source === 'manual' && (input.items.length !== 1 || only!.priceCents <= 0)) {
     return { error: 'invalid_input' as const }
   }
   const split = splitReceipt(input.payer, input.items)
+  // The total is always what the items add up to, also when the photo said something else.
+  if (input.totalCents !== split.total) return { error: 'invalid_input' as const }
   if (split.problems.length > 0) return { error: 'invalid_receipt' as const }
   return { input, split }
 }
 
-function itemRows(receiptId: string, items: ReturnType<typeof createReceiptSchema.parse>['items']) {
-  return items.map((item, position) => ({
+/** D1 takes at most 100 values per statement, and an item has 8. */
+const ITEMS_PER_INSERT = 12
+
+/** The statements that insert a receipt's items, for the same batch as the receipt. */
+function insertItems(
+  db: Db,
+  receiptId: string,
+  items: ReturnType<typeof createReceiptSchema.parse>['items'],
+) {
+  const rows = items.map((item, position) => ({
     id: crypto.randomUUID(),
     receiptId,
     position,
     ...item,
   }))
+  const inserts = []
+  for (let i = 0; i < rows.length; i += ITEMS_PER_INSERT) {
+    inserts.push(db.insert(receiptItems).values(rows.slice(i, i + ITEMS_PER_INSERT)))
+  }
+  return inserts
 }
 
 /** Marks an upload as taken by a receipt, or as free again. A null key matches nothing. */
@@ -115,6 +130,7 @@ receiptsApi.post('/', async (c) => {
   }
   // Only a photo this person uploaded and no receipt has taken yet.
   const photoKey = input.photoKey ?? null
+  if (input.source === 'photo' && !photoKey) return apiError(c, 400, 'invalid_input')
   if (photoKey && !(await isFreeUpload(db, photoKey, c.var.user.id))) {
     return apiError(c, 400, 'invalid_input')
   }
@@ -135,11 +151,12 @@ receiptsApi.post('/', async (c) => {
       owedCents: split.owed,
       listId,
       photoKey,
+      ocrProvider: input.source === 'photo' ? input.ocrProvider : null,
       createdBy: c.var.user.id,
       createdAt: now,
       updatedAt: now,
     }),
-    db.insert(receiptItems).values(itemRows(id, input.items)),
+    ...insertItems(db, id, input.items),
     markUpload(db, photoKey, true),
   ])
   try {
@@ -257,11 +274,14 @@ receiptsApi.patch('/:id', async (c) => {
   const current = await findSummary(db, id)
   if (!current) return apiError(c, 404, 'not_found')
   if (current.status !== 'open') return apiError(c, 409, 'receipt_settled')
-  if (current.source !== 'manual') return apiError(c, 400, 'invalid_input')
 
   const body = await readReceiptBody(c)
   if ('error' in body) return apiError(c, 400, body.error!)
   const { input, split } = body
+  // A receipt stays what it was made as, and one read from a photo keeps a photo.
+  if (input.source !== current.source || (input.source === 'photo' && input.photoKey === null)) {
+    return apiError(c, 400, 'invalid_input')
+  }
 
   const me = c.var.user.id
   // Left out keeps the photo, null removes it, a new key replaces it.
@@ -287,7 +307,7 @@ receiptsApi.patch('/:id', async (c) => {
           sql`EXISTS (SELECT 1 FROM receipts WHERE id = ${id} AND status = 'open' AND photo_key IS ${photo})`,
         ),
       ),
-    db.insert(receiptItems).values(itemRows(id, input.items)),
+    ...insertItems(db, id, input.items),
     db
       .update(receipts)
       .set({

@@ -92,6 +92,24 @@ body {
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabbar-gap));
 }
 
+/* While the on-screen keyboard is open (see lib/keyboard.ts). */
+@custom-variant keyboard (html[data-keyboard] &);
+
+/* A bottom sheet: never taller than what is visible above the keyboard; its body scrolls. */
+@utility sheet {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  max-height: min(
+    85vh,
+    calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 8px)
+  );
+  html[data-keyboard] & {
+    padding-bottom: 12px;
+  }
+}
+html[data-keyboard] .drawer__content {
+  top: var(--visible-top, 0px);
+}
+
 /* Apple-style "liquid glass" surface for the floating tab bar. */
 @utility glass {
   background: rgb(255 255 255 / 0.55);
@@ -142,6 +160,23 @@ body {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+
+/* The green bar that moves over the photo while it is being read. */
+.scan-line {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 46px;
+  border-top: 2px solid var(--color-mint-strong);
+  background: rgb(52 211 153 / 0.16);
+  animation: kd-scan 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes kd-scan {
+  to {
+    top: calc(100% - 46px);
   }
 }
 
@@ -294,7 +329,8 @@ html[data-vt='manual']::view-transition-group(screen) {
     transition: none;
   }
   .balance-animated .balance-swap,
-  .appear {
+  .appear,
+  .scan-line {
     animation: none;
   }
   ::view-transition-group(*),
